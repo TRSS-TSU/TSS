@@ -962,10 +962,10 @@
     "enableLayer23Simulation": true,
     "profileSeed": 20261008,
     "circuitId": "CIR-BALANCED-001",
-    "ssid": "GUEST-833",
+    "ssid": "GUEST-883",
     "wifiPassphrase": "Lounge16!wpa",
     "wirelessChannel": 11,
-    "apAdminPassword": "admin",
+    "apAdminPassword": "abcd1234",
     "enableSecret": "enspass",
     "consolePassword": "conpass",
     "vtyPassword": "vtypass",
@@ -1086,7 +1086,7 @@
       {
         "deviceRole": "AN-1",
         "interfacePrefix": "Fa0/",
-        "firstPort": 7,
+        "firstPort": 8,
         "lastPort": 24,
         "deadVlanName": "Dead_Vlan"
       },
@@ -1138,6 +1138,9 @@
     "requireAccessPointUplink": true,
     "requireAccessPointSwitchPort": true,
     "requireAccessPointConfiguration": true,
+    "requireAccessPointManagementAddress": true,
+    "requireAccessPointAdminPasswordChange": true,
+    "requireAccessPointWpsDisabled": true,
     "requireLaptopAssociation": true,
     "requireDhcpLease": true,
     "requireLaptopDiagnostics": true,
@@ -1175,16 +1178,12 @@
         "groups": [
           {
             "id": "switch-setup",
-            "heading": "Configure and harden AN-1 and AN-2, verify VLANs and trunks, and save both configurations",
+            "heading": "Configure and harden AN-1 and AN-2 and their management interfaces",
             "conditionIdPrefixes": [
               "WP2.AN-1.Hardening",
               "WP2.AN-1.ManagementSvi",
-              "WP2.AN-1.Evidence",
-              "WP2.AN-1.Save",
               "WP2.AN-2.Hardening",
-              "WP2.AN-2.ManagementSvi",
-              "WP2.AN-2.Evidence",
-              "WP2.AN-2.Save"
+              "WP2.AN-2.ManagementSvi"
             ]
           },
           {
@@ -1231,21 +1230,6 @@
             "id": "default-route",
             "heading": "Point the default route at the provider",
             "conditionIdPrefixes": ["WP3.DefaultRoute"]
-          },
-          {
-            "id": "route-evidence",
-            "heading": "Inspect the CN-1 route table with show ip route",
-            "conditionIdPrefixes": ["WP3.RouteEvidence"]
-          },
-          {
-            "id": "endpoint-evidence",
-            "heading": "Verify provider connectivity from IT1 with ping provider",
-            "conditionIdPrefixes": ["WP3.EndpointEvidence."]
-          },
-          {
-            "id": "save",
-            "heading": "Save the CN-1 configuration",
-            "conditionIdPrefixes": ["WP3.Save"]
           }
         ]
       },
@@ -1264,8 +1248,13 @@
           },
           {
             "id": "ap-config",
-            "heading": "Configure the scenario's guest wireless settings",
-            "conditionIdPrefixes": ["WP4.APConfig"]
+            "heading": "Configure the AP management address and guest wireless settings",
+            "conditionIdPrefixes": ["WP4.APManagementAddress", "WP4.APConfig"]
+          },
+          {
+            "id": "ap-security",
+            "heading": "Change the AP administrator password and disable WPS",
+            "conditionIdPrefixes": ["WP4.APAdminPassword", "WP4.APWpsDisabled"]
           },
           {
             "id": "laptop-association",
@@ -1276,11 +1265,6 @@
             "id": "dhcp",
             "heading": "Obtain the TestLaptop DHCP lease",
             "conditionIdPrefixes": ["WP4.Dhcp"]
-          },
-          {
-            "id": "diagnostics",
-            "heading": "Run ipconfig and verify provider connectivity on TestLaptop",
-            "conditionIdPrefixes": ["WP4.Diagnostics"]
           },
           {
             "id": "redwolf",

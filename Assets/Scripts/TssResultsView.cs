@@ -56,9 +56,8 @@ public sealed class TssResultsView : MonoBehaviour
         {
             var elapsed = Mathf.FloorToInt(snapshot.ElapsedSeconds);
             var elapsedText = $"TIME: {elapsed / 3600:00}:{elapsed / 60 % 60:00}:{elapsed % 60:00}";
-            overallSummary.text = assessment.IsComplete
-                ? "COMPLETE — all four work packages passed at exit.\n" + elapsedText
-                : "INCOMPLETE — review the remaining criteria below.\n" + elapsedText;
+            var completionText = assessment.IsComplete ? "COMPLETE" : "INCOMPLETE";
+            overallSummary.text = $"{completionText} | {elapsedText} | SCORM: NOT LINKED | SCORE PENDING | RUN: {snapshot.AttemptId[..8].ToUpperInvariant()}";
             overallSummary.color = assessment.IsComplete ? new Color(.35f, 1f, .55f) : new Color(1f, .75f, .3f);
         }
 

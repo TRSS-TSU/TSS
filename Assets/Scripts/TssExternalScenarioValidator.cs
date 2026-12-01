@@ -181,6 +181,8 @@ public static class TssExternalScenarioValidator
         if (network == null) { errors.Add("networkScenario is required."); return; }
         foreach (var value in new[] { network.circuitId, network.ssid, network.wifiPassphrase, network.apAdminPassword, network.enableSecret, network.motd })
             Required(value, "networkScenario instructor-authored value", errors);
+        if (network.requireAccessPointAdminPasswordChange && string.Equals(network.apAdminPassword, "admin", StringComparison.Ordinal))
+            errors.Add("apAdminPassword must differ from the AP default when administrator password evaluation is enabled.");
         if (network.requireConsoleLogin) Required(network.consolePassword, "networkScenario consolePassword", errors);
         if (network.requireVtyLogin) Required(network.vtyPassword, "networkScenario vtyPassword", errors);
         if (string.IsNullOrWhiteSpace(network.localUsername) != string.IsNullOrWhiteSpace(network.localPassword))

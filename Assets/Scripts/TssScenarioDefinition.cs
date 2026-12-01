@@ -250,6 +250,9 @@ public sealed class NetworkScenarioConfig
     public bool requireAccessPointUplink = true;
     public bool requireAccessPointSwitchPort = true;
     public bool requireAccessPointConfiguration = true;
+    public bool requireAccessPointManagementAddress;
+    public bool requireAccessPointAdminPasswordChange;
+    public bool requireAccessPointWpsDisabled;
     public bool requireLaptopAssociation = true;
     public bool requireDhcpLease = true;
     public bool requireLaptopDiagnostics = true;

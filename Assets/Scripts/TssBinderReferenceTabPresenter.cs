@@ -115,7 +115,7 @@ public sealed class TssBinderReferenceTabPresenter : MonoBehaviour
                     new[] { "Passphrase", profile.WifiPassphrase },
                     new[] { "Channel", profile.WirelessChannel + " (2.4 GHz)" },
                     new[] { "WPS", "DISABLED" },
-                    new[] { "Admin password", profile.ApAdminPassword },
+                    new[] { "New AP admin password", profile.ApAdminPassword },
                     new[] { "Uplink VLAN", profile.ReceptionVlanName + " (VLAN " + profile.ReceptionVlan + ")" },
                     new[] { "Management IP", profile.ApManagementAddress },
                     new[] { "Broadcast SSID", "Enabled" }

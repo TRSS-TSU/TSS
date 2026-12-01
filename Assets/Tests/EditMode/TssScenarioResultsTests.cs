@@ -70,7 +70,7 @@ public sealed class TssScenarioResultsTests
     }
 
     [Test]
-    public void Layer3MarksRouteAndRouteEvidenceCompleteWhenConfigured()
+    public void Layer3EvaluatesDefaultRouteWithoutDiagnosticCommandEvidence()
     {
         var profile = TssNetworkRunProfile.Create(42, new NetworkScenarioConfig());
         var state = new TssNetworkSessionState(profile);
@@ -85,8 +85,48 @@ public sealed class TssScenarioResultsTests
 
         var result = new TssNetworkWorkPackageEvaluator(state).EvaluateLayer3();
 
-        Assert.IsTrue(result.IsComplete("WP3.RouteEvidence"));
+        Assert.IsFalse(result.Conditions.Any(condition => condition.Id == "WP3.RouteEvidence"));
         Assert.IsTrue(result.IsComplete("WP3.DefaultRoute"));
+    }
+
+    [Test]
+    public void AccessPointBrowserEvaluatesAddressWirelessPasswordAndWpsSeparately()
+    {
+        var config = new NetworkScenarioConfig
+        {
+            ssid = "GuestTest",
+            wifiPassphrase = "GuestPass!",
+            wirelessChannel = 11,
+            apAdminPassword = "NewAdmin123",
+            requireAccessPointUplink = false,
+            requireAccessPointSwitchPort = false,
+            requireAccessPointManagementAddress = true,
+            requireAccessPointAdminPasswordChange = true,
+            requireAccessPointWpsDisabled = true,
+            requireLaptopAssociation = false,
+            requireDhcpLease = false,
+            requireRedWolfEvidence = false
+        };
+        var profile = TssNetworkRunProfile.Create(42, config);
+        var state = new TssNetworkSessionState(profile);
+        state.AccessPoint.UplinkConnected = true;
+        var manager = state.GetOrCreateEndpoint("manager", "Manager", EquipmentCategory.DesktopPc);
+        manager.Address = profile.ApManagementAddress;
+        manager.Mask = "255.255.255.0";
+
+        var saved = state.TryConfigureAccessPoint("manager", profile.ApManagementAddress, profile.Ssid, "admin",
+            profile.WifiPassphrase, profile.WirelessChannel.ToString(), false, out _);
+        Assert.IsFalse(saved);
+        var incomplete = new TssNetworkWorkPackageEvaluator(state).EvaluateLayer4();
+        Assert.IsTrue(incomplete.IsComplete("WP4.APManagementAddress"));
+        Assert.IsTrue(incomplete.IsComplete("WP4.APConfig"));
+        Assert.IsFalse(incomplete.IsComplete("WP4.APAdminPassword"));
+        Assert.IsFalse(incomplete.IsComplete("WP4.APWpsDisabled"));
+
+        saved = state.TryConfigureAccessPoint("manager", profile.ApManagementAddress, profile.Ssid, profile.ApAdminPassword,
+            profile.WifiPassphrase, profile.WirelessChannel.ToString(), true, out _);
+        Assert.IsTrue(saved);
+        Assert.IsTrue(new TssNetworkWorkPackageEvaluator(state).EvaluateLayer4().Complete);
     }
 
     [Test]
@@ -416,6 +456,46 @@ public sealed class TssScenarioResultsTests
 
         state.Devices.SelectMany(device => device.Interfaces.Values).ToList().ForEach(port => port.CarrierUp = true);
         Assert.IsTrue(evaluator.EvaluateLayer2().Complete, "Live carrier changes must not invalidate Layer 2 configuration.");
+    }
+
+    [Test]
+    public void Layer2AcceptsMultilineCommandPrefixedBanner()
+    {
+        var state = CompleteLayer2State(out var an1, out var an2);
+        an1.Motd = "\nbanner motd #" + state.Profile.Motd;
+        an2.Motd = "\nbanner motd #" + state.Profile.Motd + "#";
+
+        var result = new TssNetworkWorkPackageEvaluator(state).EvaluateLayer2();
+
+        Assert.IsTrue(result.IsComplete("WP2.AN-1.Hardening"));
+        Assert.IsTrue(result.IsComplete("WP2.AN-2.Hardening"));
+        an1.Motd = string.Empty;
+        Assert.IsTrue(new TssNetworkWorkPackageEvaluator(state).EvaluateLayer2().UnmetCategories
+            .Exists(x => x.Id == "WP2.AN-1.Hardening" && x.Label.Contains("login banner")));
+    }
+
+    [Test]
+    public void UnusedPortRangeAllowsActiveApPortImmediatelyBeforeRange()
+    {
+        var config = new NetworkScenarioConfig
+        {
+            unusedPortRequirements = new[]
+            {
+                new NetworkUnusedPortRequirement { deviceRole = "AN-1", interfacePrefix = "Fa0/", firstPort = 8, lastPort = 24, deadVlanName = "Dead_Vlan" }
+            }
+        };
+        var profile = TssNetworkRunProfile.Create(8, config);
+        var state = new TssNetworkSessionState(profile);
+        var an1 = state.GetOrCreateDevice("AN1", EquipmentCategory.Switch, "AN-1");
+        an1.Interfaces["Fa0/7"] = AccessPort("Fa0/7", profile.ReceptionVlan);
+        ParkUnusedPorts(an1, 8, profile);
+
+        Assert.IsTrue(new TssNetworkWorkPackageEvaluator(state).EvaluateLayer2().Conditions
+            .Any(x => x.Id == "WP2.UnusedPorts:AN-1" && x.IsComplete));
+
+        an1.Interfaces["Fa0/8"].AdminUp = true;
+        Assert.IsTrue(new TssNetworkWorkPackageEvaluator(state).EvaluateLayer2().UnmetCategories
+            .Exists(x => x.Id == "WP2.UnusedPorts:AN-1"));
     }
 
     [Test]

@@ -20,11 +20,35 @@ public sealed class TssResultsCard : MonoBehaviour
         }
 
         var completed = new StringBuilder("VERIFIED AT EXIT\n\n");
-        if (result.CompletedCriteria.Count == 0) completed.Append("None");
-        else foreach (var item in result.CompletedCriteria) completed.AppendLine("[PASS] " + item);
-        var unmet = new StringBuilder(result.IsComplete ? "REMAINING CRITERIA\n\nNone" : "ACTIONABLE REMAINING CRITERIA\n\n");
-        if (!result.IsComplete && result.UnmetCriteria.Count > 0)
-            foreach (var item in result.UnmetCriteria) unmet.AppendLine("[ ] " + item);
+        var unmet = new StringBuilder();
+        if (result.Conditions.Count > 0)
+        {
+            var passedCount = 0;
+            var failed = new StringBuilder();
+            foreach (var condition in result.Conditions)
+            {
+                var line = $"[{(condition.IsComplete ? "PASS" : "FAIL")}] {condition.Id} | {condition.Label}";
+                if (condition.IsComplete)
+                {
+                    completed.AppendLine(line);
+                    passedCount++;
+                }
+                else
+                {
+                    failed.AppendLine(line);
+                }
+            }
+            if (passedCount == 0) completed.Append("None");
+            unmet.Append(result.IsComplete ? "REMAINING CRITERIA\n\nNone" : "ACTIONABLE REMAINING CRITERIA\n\n");
+            if (!result.IsComplete) unmet.Append(failed);
+        }
+        else
+        {
+            if (result.CompletedCriteria.Count == 0) completed.Append("None");
+            else foreach (var item in result.CompletedCriteria) completed.AppendLine("[PASS] " + item);
+            if (!result.IsComplete && result.UnmetCriteria.Count > 0)
+                foreach (var item in result.UnmetCriteria) unmet.AppendLine("[ ] " + item);
+        }
 
         if (completedDetail && unmetDetail)
         {

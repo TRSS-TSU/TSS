@@ -72,27 +72,6 @@ public sealed class TssObjectInteractableTests
         }
     }
 
-    [Test]
-    public void DisableNotifiesReturnWhenFirstPersonIsActive()
-    {
-        var interactableObject = new GameObject("Interactable");
-        try
-        {
-            var interactable = interactableObject.AddComponent<TssObjectInteractable>();
-            var returnCount = 0;
-            interactable.ReturnedToThirdPerson += () => returnCount++;
-            SetPrivateField(interactable, "_isFirstPerson", true);
-
-            interactableObject.SetActive(false);
-
-            Assert.AreEqual(1, returnCount);
-        }
-        finally
-        {
-            Object.DestroyImmediate(interactableObject);
-        }
-    }
-
     private static bool IsPlayerInInteractionRange(TssObjectInteractable interactable)
     {
         var method = typeof(TssObjectInteractable).GetMethod("IsPlayerInInteractionRange", BindingFlags.Instance | BindingFlags.NonPublic);

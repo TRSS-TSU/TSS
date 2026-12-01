@@ -200,7 +200,7 @@ public sealed class TssCapstoneSetup
                 if (expected.category == EquipmentCategory.AccessPoint) continue;
                 var key = DeviceKey(expected.requiredName);
                 if (string.IsNullOrEmpty(key)) continue;
-                if (!session.NetworkState.TryConfigureAccessPoint(key, Profile.Ssid, Profile.ApAdminPassword,
+                if (!session.NetworkState.TryConfigureAccessPoint(key, Profile.ApManagementAddress, Profile.Ssid, Profile.ApAdminPassword,
                     Profile.WifiPassphrase, Profile.WirelessChannel.ToString(), true, out var error))
                 {
                     apResult = "AP settings deferred: " + error;

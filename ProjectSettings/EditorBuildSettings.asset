@@ -5,9 +5,15 @@ EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
   m_Scenes:
-  - enabled: 1
+  - enabled: 0
     path: Assets/Scenes/MainMenu.unity
     guid: 75f0fe69a904b5042a44e30d8187cfb3
+  - enabled: 0
+    path: Assets/Scenes/MainMenuRoom.unity
+    guid: dee8921ef6b0e9b429095add7a87acfc
+  - enabled: 1
+    path: Assets/Scenes/MainScene.unity
+    guid: 62d0ae7c76c9eba4aa2f62c6663fd504
   - enabled: 1
     path: Assets/Scenes/TSS.unity
     guid: 99c9720ab356a0642a771bea13969a05

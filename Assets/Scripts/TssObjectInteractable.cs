@@ -442,8 +442,9 @@ public sealed class TssObjectInteractable : MonoBehaviour
 
     private void UpdateMouseHover()
     {
-        // Mounted equipment uses the rack's whole-device proxy for body feedback.
-        if (GetComponentInParent<RackMountController>())
+        // Runtime-installed rack equipment uses the rack's whole-device proxy.
+        var rack = GetComponentInParent<RackMountController>();
+        if (rack && rack.TryGetInstalledAtVisual(gameObject, out _, out _))
         {
             SetHovered(false);
             return;
@@ -455,9 +456,16 @@ public sealed class TssObjectInteractable : MonoBehaviour
         }
 
         var ray = mainCamera.ScreenPointToRay(GetMousePosition());
-        var hitThisObject = Physics.Raycast(ray, out var hit, Mathf.Infinity, ~0, QueryTriggerInteraction.Ignore)
-            && hit.collider
-            && (hit.collider.transform == transform || hit.collider.transform.IsChildOf(transform));
+        var hitThisObject = rack
+            ? TssInteractionRaycast.TryGetFirstTarget(
+                ray,
+                collider => collider.transform == transform || collider.transform.IsChildOf(transform),
+                QueryTriggerInteraction.Ignore,
+                out _,
+                collider => collider.GetComponentInParent<RackMountController>() == rack)
+            : Physics.Raycast(ray, out var hit, Mathf.Infinity, ~0, QueryTriggerInteraction.Ignore)
+                && hit.collider
+                && (hit.collider.transform == transform || hit.collider.transform.IsChildOf(transform));
         SetHovered(hitThisObject);
     }
 

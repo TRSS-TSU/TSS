@@ -28,6 +28,8 @@
         if (type !== "error") setTimeout(() => warning.style.display = "none", 5000);
       }
 
+      canvas.addEventListener("tss-pointer-lock-error", event => unityShowBanner(event.detail, "warning"));
+
       const buildUrl = "Build";
       const config = {
         arguments: [],

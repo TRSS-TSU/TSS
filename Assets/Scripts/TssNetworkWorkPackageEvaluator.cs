@@ -81,11 +81,6 @@ public sealed class TssNetworkWorkPackageEvaluator
         if (router == null) { result.Add("WP3.Router", "Router configuration is unavailable."); return result; }
         CheckHardening(router, "WP3.Hardening", result, _state.Profile?.ExpectedHostname(_state.Profile.RouterRole));
         CheckRouterInterfaces(router, result);
-        if (_state.Profile.RequireRouteEvidence)
-        {
-            if (router.Evidence.Contains(_state.Profile.RouteEvidenceCommand)) result.Pass("WP3.RouteEvidence", "Required router route verification is complete.");
-            else result.Add("WP3.RouteEvidence", "Required router verification was not typed.");
-        }
         var hasDefault = false;
         foreach (var route in router.Routes)
             if (route.Network == "0.0.0.0" && route.Mask == "0.0.0.0" && route.NextHop == _state.Profile.WanProviderAddress) { hasDefault = true; break; }
@@ -95,8 +90,6 @@ public sealed class TssNetworkWorkPackageEvaluator
             if (hasDefault) result.Pass("WP3.DefaultRoute", "Default route points to the provider.");
             else result.Add("WP3.DefaultRoute", "Provider routing is incomplete.");
         }
-        CheckEndpointEvidence(result);
-        CheckSaved(router, "WP3.Save", result);
         return result;
     }
 
@@ -110,14 +103,19 @@ public sealed class TssNetworkWorkPackageEvaluator
         if (_state.Profile.RequireAccessPointSwitchPort)
             CheckWp4Condition(_state.IsAccessPointSwitchPortReady(), "WP4.SwitchPort", "AP switchport is not ready.", result);
         if (_state.Profile.RequireAccessPointConfiguration)
-            CheckWp4Condition(_state.AccessPoint.Configured, "WP4.APConfig", "AP wireless settings are incomplete.", result);
+            CheckWp4Condition(_state.AccessPoint.WirelessSettingsConfigured, "WP4.APConfig", "AP wireless settings are incomplete.", result);
+        if (_state.Profile.RequireAccessPointManagementAddress)
+            CheckWp4Condition(_state.AccessPoint.ManagementAddressConfigured, "WP4.APManagementAddress", "AP management IP address is incorrect.", result);
+        if (_state.Profile.RequireAccessPointAdminPasswordChange)
+            CheckWp4Condition(_state.AccessPoint.AdminPasswordChanged, "WP4.APAdminPassword", "AP administrator password has not been changed to the assigned value.", result);
+        if (_state.Profile.RequireAccessPointWpsDisabled)
+            CheckWp4Condition(_state.AccessPoint.WpsDisabled, "WP4.APWpsDisabled", "WPS must be disabled on the AP.", result);
 
         var laptop = FindLaptop();
         if (laptop == null)
         {
             if (_state.Profile.RequireLaptopAssociation) result.Add("WP4.LaptopAssociation", "Test laptop is unavailable.");
             if (_state.Profile.RequireDhcpLease) result.Add("WP4.Dhcp", "Test laptop DHCP lease is unavailable.");
-            if (_state.Profile.RequireLaptopDiagnostics) result.Add("WP4.Diagnostics", "Test laptop diagnostics are incomplete.");
             if (_state.Profile.RequireRedWolfEvidence) result.Add("WP4.RedWolf", "RedWolf page evidence is incomplete.");
         }
         else
@@ -128,9 +126,6 @@ public sealed class TssNetworkWorkPackageEvaluator
             if (_state.Profile.RequireDhcpLease)
                 CheckWp4Condition(laptop.UseDhcp && laptop.Address == _state.Profile.TestLaptopAddress,
                     "WP4.Dhcp", "Test laptop has not obtained the expected DHCP lease.", result);
-            if (_state.Profile.RequireLaptopDiagnostics)
-                CheckWp4Condition(_state.Profile.TestLaptopDiagnosticEvidenceIds.All(laptop.Evidence.Contains),
-                    "WP4.Diagnostics", "Test laptop diagnostics are incomplete.", result);
             if (_state.Profile.RequireRedWolfEvidence)
                 CheckWp4Condition(laptop.Evidence.Contains(_state.Profile.RedWolfEvidenceId),
                     "WP4.RedWolf", "RedWolf page evidence is incomplete.", result);
@@ -143,17 +138,13 @@ public sealed class TssNetworkWorkPackageEvaluator
     {
         if (device == null)
         {
-            result.Add("WP2." + name + ".Hardening", name + " configuration is unavailable.");
-            result.Add("WP2." + name + ".Evidence", name + " verification was not typed.");
-            result.Add("WP2." + name + ".Save", name + " configuration has not been saved.");
+            CheckHardening(null, "WP2." + name + ".Hardening", result, _state.Profile?.ExpectedHostname(name));
+            CheckManagementSvi(null, name, result);
             return;
         }
 
         CheckHardening(device, "WP2." + name + ".Hardening", result, _state.Profile?.ExpectedHostname(name));
         CheckManagementSvi(device, name, result);
-        if (!device.Evidence.Contains("show vlan brief") || !device.Evidence.Contains("show interfaces trunk")) result.Add("WP2." + name + ".Evidence", name + " verification was not typed.");
-        else result.Pass("WP2." + name + ".Evidence", name + " verification typed.");
-        CheckSaved(device, "WP2." + name + ".Save", result);
     }
 
     private void CheckManagementSvi(NetworkDeviceState device, string name, TssWorkPackageResult result)
@@ -207,9 +198,23 @@ public sealed class TssNetworkWorkPackageEvaluator
         if (p.RequireVtyLogin && (!device.VtyLoginRequired || !device.VtyLoginLocal)) missing.Add("VTY local login");
         if (p.RequireVtyLogin && device.VtyPassword != p.VtyPassword) missing.Add("VTY password");
         if (!string.IsNullOrWhiteSpace(p.LocalUsername) && (!device.UserPasswords.TryGetValue(p.LocalUsername, out var password) || password != p.LocalPassword)) missing.Add("local user " + p.LocalUsername);
-        if (device.Motd != p.Motd) missing.Add("login banner");
+        if (!BannerMatches(device.Motd, p.Motd)) missing.Add("login banner");
         if (missing.Count > 0) result.Add(id, name + " hardening needs: " + string.Join(", ", missing) + ".");
         else result.Pass(id, name + " hardening is complete.");
+    }
+
+    private static bool BannerMatches(string actual, string expected)
+    {
+        actual = (actual ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n');
+        expected = (expected ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n');
+        if (actual.StartsWith("\n", StringComparison.Ordinal))
+            actual = actual.Substring(1);
+        const string commandPrefix = "banner motd #";
+        if (actual.StartsWith(commandPrefix, StringComparison.OrdinalIgnoreCase))
+            actual = actual.Substring(commandPrefix.Length);
+        if (actual.EndsWith("#", StringComparison.Ordinal))
+            actual = actual.Substring(0, actual.Length - 1);
+        return actual == expected;
     }
 
     private void CheckVlans(NetworkDeviceState device, string name, TssWorkPackageResult result)
@@ -298,28 +303,6 @@ public sealed class TssNetworkWorkPackageEvaluator
         return address == null || (iface.Address == address && iface.Mask == mask);
     }
 
-    private void CheckEndpointEvidence(TssWorkPackageResult result)
-    {
-        foreach (var requirement in _state.Profile?.EvidenceRequirements ?? Array.Empty<NetworkEvidenceRequirement>())
-        {
-            var found = false;
-            foreach (var endpoint in _state.Endpoints) if (endpoint.Evidence.Contains(requirement.evidenceId) && _state.Evidence.Contains(endpoint.Key + ":" + requirement.evidenceId)) { found = true; break; }
-            foreach (var endpoint in _state.Endpoints) if (endpoint.AttemptedEvidence.Contains(requirement.evidenceId)) { result.Attempt("WP3.EndpointEvidence." + requirement.evidenceId); break; }
-            if (!found) result.Add("WP3.EndpointEvidence." + requirement.evidenceId, "Required endpoint diagnostics are incomplete.");
-            else result.Pass("WP3.EndpointEvidence." + requirement.evidenceId, requirement.description ?? requirement.evidenceId + " verified.");
-        }
-    }
-
-    private void CheckSaved(NetworkDeviceState device, string id, TssWorkPackageResult result)
-    {
-        if (!_state.Profile.RequireSave)
-            return;
-        if (device != null && device.Evidence.Contains("save"))
-            result.Attempt(id);
-        if (!device.Evidence.Contains("save") || device.StartupSnapshot == null || !Equivalent(device, device.StartupSnapshot)) result.Add(id, device.Hostname + " configuration has not been saved.");
-        else result.Pass(id, device.Hostname + " configuration is saved.");
-    }
-
     private bool ActiveVlan(NetworkDeviceState device, int vlan, string name)
     {
         if (device == null || !device.Vlans.TryGetValue(vlan, out var value))
@@ -350,9 +333,11 @@ public sealed class TssNetworkWorkPackageEvaluator
                 "WP4.APUplink" => "AP uplink is connected.",
                 "WP4.SwitchPort" => "AP switchport is ready.",
                 "WP4.APConfig" => "AP wireless settings are complete.",
+                "WP4.APManagementAddress" => "AP management IP address is correct.",
+                "WP4.APAdminPassword" => "AP administrator password was changed.",
+                "WP4.APWpsDisabled" => "WPS is disabled.",
                 "WP4.LaptopAssociation" => "TestLaptop is associated to the guest AP.",
                 "WP4.Dhcp" => "TestLaptop has a DHCP lease.",
-                "WP4.Diagnostics" => "TestLaptop diagnostics are complete.",
                 "WP4.RedWolf" => "RedWolf page was opened.",
                 _ => label
             });
@@ -377,16 +362,6 @@ public sealed class TssNetworkWorkPackageEvaluator
             if (address.StartsWith(_state.Profile.DataNetwork + ".", StringComparison.Ordinal)) return _state.Profile.DataVlan;
         }
         return _state.Profile.ManagementVlan;
-    }
-
-    private static bool Equivalent(NetworkDeviceState a, NetworkDeviceState b)
-    {
-        if (a == null || b == null || a.Hostname != b.Hostname || a.EnablePassword != b.EnablePassword || a.EnableSecret != b.EnableSecret || a.ConsolePassword != b.ConsolePassword || a.AuxPassword != b.AuxPassword || a.VtyPassword != b.VtyPassword || a.Motd != b.Motd || a.PasswordEncryption != b.PasswordEncryption || a.DomainLookupDisabled != b.DomainLookupDisabled || a.ConsoleLoginRequired != b.ConsoleLoginRequired || a.AuxLoginRequired != b.AuxLoginRequired || a.VtyLoginRequired != b.VtyLoginRequired || a.Vty5To15ExecDisabled != b.Vty5To15ExecDisabled || a.VtyLoginLocal != b.VtyLoginLocal || a.VtyExecTimeoutMinutes != b.VtyExecTimeoutMinutes || a.VtyTransportInputSsh != b.VtyTransportInputSsh || a.ConsoleLoggingSynchronous != b.ConsoleLoggingSynchronous || a.AuxLoggingSynchronous != b.AuxLoggingSynchronous || a.VtyLoggingSynchronous != b.VtyLoggingSynchronous || a.ManagementAddress != b.ManagementAddress || a.ManagementMask != b.ManagementMask || a.DefaultGateway != b.DefaultGateway || a.Routes.Count != b.Routes.Count || a.Vlans.Count != b.Vlans.Count || a.UserPasswords.Count != b.UserPasswords.Count || a.Interfaces.Count != b.Interfaces.Count) return false;
-        foreach (var vlan in a.Vlans) if (!b.Vlans.TryGetValue(vlan.Key, out var name) || name != vlan.Value) return false;
-        foreach (var user in a.UserPasswords) if (!b.UserPasswords.TryGetValue(user.Key, out var password) || password != user.Value) return false;
-        foreach (var route in a.Routes) if (!b.Routes.Any(x => x.Network == route.Network && x.Mask == route.Mask && x.NextHop == route.NextHop)) return false;
-        foreach (var pair in a.Interfaces) if (!b.Interfaces.TryGetValue(pair.Key, out var other) || pair.Value.Name != other.Name || pair.Value.AdminUp != other.AdminUp || pair.Value.IsTrunk != other.IsTrunk || pair.Value.SpanningTreePortFast != other.SpanningTreePortFast || pair.Value.TrunkEncapsulationDot1q != other.TrunkEncapsulationDot1q || pair.Value.AccessVlan != other.AccessVlan || pair.Value.NativeVlan != other.NativeVlan || pair.Value.Dot1qVlan != other.Dot1qVlan || pair.Value.Address != other.Address || pair.Value.Mask != other.Mask || !pair.Value.AllowedVlans.SetEquals(other.AllowedVlans)) return false;
-        return true;
     }
 
     private IEnumerable<string> SwitchRoles()

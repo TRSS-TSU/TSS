@@ -74,7 +74,7 @@ public sealed class TssPortEndpoint : MonoBehaviour
         _selected = false;
         _selectable = false;
         _hovered = false;
-        ApplyHighlight();
+        ApplyHighlight(true);
     }
 
     private void Update()
@@ -171,7 +171,7 @@ public sealed class TssPortEndpoint : MonoBehaviour
         }
     }
 
-    private void ApplyHighlight()
+    private void ApplyHighlight(bool immediate = false)
     {
         if (_materials == null)
             CacheMaterials();
@@ -190,6 +190,8 @@ public sealed class TssPortEndpoint : MonoBehaviour
 
                 var baseColor = _baseColors[rendererIndex][materialIndex];
                 _targetColors[rendererIndex][materialIndex] = highlighted ? Color.Lerp(baseColor, color, highlightBlend) : baseColor;
+                if (immediate)
+                    SetMaterialColor(material, _targetColors[rendererIndex][materialIndex]);
             }
         }
     }

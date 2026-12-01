@@ -9,6 +9,103 @@ using Object = UnityEngine.Object;
 public sealed class TssWednesdayInteractionPlayModeTests
 {
     [UnityTest]
+    public IEnumerator DisableNotifiesReturnWhenFirstPersonIsActive()
+    {
+        var cameraObject = new GameObject("InteractionLifecycleCamera");
+        var camera = cameraObject.AddComponent<Camera>();
+        var interactableObject = new GameObject("InteractionLifecycleInteractable");
+        interactableObject.SetActive(false);
+        var interactable = interactableObject.AddComponent<TssObjectInteractable>();
+        Set(interactable, "mainCamera", camera);
+        var returnCount = 0;
+        interactable.ReturnedToThirdPerson += () => returnCount++;
+        try
+        {
+            interactableObject.SetActive(true);
+            yield return null;
+
+            interactable.EnterFirstPerson();
+            Assert.IsTrue(interactable.IsFirstPerson);
+            Assert.AreSame(interactable, TssObjectInteractable.ActiveInteractable);
+
+            interactableObject.SetActive(false);
+            Assert.AreEqual(1, returnCount);
+            Assert.IsFalse(interactable.IsFirstPerson);
+            Assert.IsNull(TssObjectInteractable.ActiveInteractable);
+
+            interactableObject.SetActive(true);
+            yield return null;
+            interactableObject.SetActive(false);
+            Assert.AreEqual(1, returnCount, "Disabling again without a new entry must not duplicate the return event.");
+        }
+        finally
+        {
+            Object.Destroy(interactableObject);
+            Object.Destroy(cameraObject);
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator ConfiguredHighlightRenderersLimitVisualState()
+    {
+        var fixture = CreatePortFixture(Color.green, Color.magenta);
+        try
+        {
+            fixture.Root.SetActive(true);
+            fixture.Endpoint.SetSelectable(true);
+            yield return null;
+
+            var renderers = Get<Renderer[]>(fixture.Endpoint, "_renderers");
+            Assert.AreEqual(1, renderers.Length);
+            Assert.AreSame(fixture.Configured, renderers[0]);
+            AssertColorNotEqual(Color.green, MaterialColor(fixture.Configured.material));
+            AssertColorEqual(Color.magenta, MaterialColor(fixture.Ignored.sharedMaterial));
+        }
+        finally
+        {
+            DestroyPortFixture(fixture);
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator DisableClearsHoverAndSelectionStateAndVisibleTint()
+    {
+        var fixture = CreatePortFixture(new Color(0.35f, 0.15f, 0.65f, 1f), Color.cyan);
+        try
+        {
+            fixture.Root.SetActive(true);
+            fixture.Endpoint.SetSelectable(true);
+            fixture.Endpoint.SetSelected(true);
+            fixture.Endpoint.SetHovered(true);
+            yield return null;
+            AssertColorNotEqual(fixture.BaseColor, MaterialColor(fixture.Configured.material));
+
+            fixture.Endpoint.enabled = false;
+            Assert.IsFalse(Get<bool>(fixture.Endpoint, "_selectable"));
+            Assert.IsFalse(Get<bool>(fixture.Endpoint, "_selected"));
+            Assert.IsFalse(Get<bool>(fixture.Endpoint, "_hovered"));
+            AssertColorEqual(fixture.BaseColor, MaterialColor(fixture.Configured.material));
+            AssertColorEqual(Color.cyan, MaterialColor(fixture.Ignored.sharedMaterial));
+
+            fixture.Endpoint.enabled = true;
+            yield return null;
+            AssertColorEqual(fixture.BaseColor, MaterialColor(fixture.Configured.material));
+
+            fixture.Endpoint.SetSelected(true);
+            yield return null;
+            fixture.Root.SetActive(false);
+            AssertColorEqual(fixture.BaseColor, MaterialColor(fixture.Configured.material));
+            fixture.Root.SetActive(true);
+            yield return null;
+            AssertColorEqual(fixture.BaseColor, MaterialColor(fixture.Configured.material));
+        }
+        finally
+        {
+            DestroyPortFixture(fixture);
+        }
+    }
+
+    [UnityTest]
     public IEnumerator CorrectionPanelExplainsBlockedPickupAndClearsPreviousState()
     {
         var root = new GameObject("WednesdayCorrectionTest");
@@ -202,6 +299,8 @@ public sealed class TssWednesdayInteractionPlayModeTests
             requirePasswordEncryption = false, requireDomainLookupDisabled = false, requireConsoleLogin = false,
             requireVtyLogin = false, requireSave = false, requireRouteEvidence = false, requireDefaultRoute = false,
             requireAccessPointUplink = false, requireAccessPointSwitchPort = false, requireLaptopAssociation = false,
+            requireAccessPointManagementAddress = true, requireAccessPointAdminPasswordChange = true,
+            requireAccessPointWpsDisabled = true,
             requireDhcpLease = false, requireLaptopDiagnostics = false, requireRedWolfEvidence = false,
             workPackageObjectives = new[] {
                 Objective(2, "Configure switch", "WP2.AN-1"),
@@ -254,6 +353,12 @@ public sealed class TssWednesdayInteractionPlayModeTests
             Assert.IsTrue(new TssNetworkWorkPackageEvaluator(network).EvaluateLayer3().Complete);
             Assert.AreEqual("Capstone | WP4: Configure AP", Invoke(ui, "HudObjectiveText"));
             network.AccessPoint.Configured = true;
+            Assert.IsFalse(new TssNetworkWorkPackageEvaluator(network).EvaluateLayer4().Complete,
+                "The combined AP configured flag must not substitute for the separately evaluated address, password, and WPS requirements.");
+            network.AccessPoint.ManagementAddressConfigured = true;
+            network.AccessPoint.WirelessSettingsConfigured = true;
+            network.AccessPoint.AdminPasswordChanged = true;
+            network.AccessPoint.WpsDisabled = true;
             Assert.IsTrue(new TssNetworkWorkPackageEvaluator(network).EvaluateLayer4().Complete);
             Assert.AreEqual("Capstone | Scenario complete", Invoke(ui, "HudObjectiveText"));
         }
@@ -277,6 +382,60 @@ public sealed class TssWednesdayInteractionPlayModeTests
         renderer.GetPropertyBlock(block, 0);
         return block.GetColor(property);
     }
+
+    private static (GameObject Root, TssPortEndpoint Endpoint, Renderer Configured, Renderer Ignored,
+        Material ConfiguredSource, Material IgnoredSource, Color BaseColor) CreatePortFixture(Color baseColor, Color ignoredColor)
+    {
+        var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+        Assert.IsNotNull(shader);
+        var root = new GameObject("PortEndpointLifecycle");
+        root.SetActive(false);
+        var configuredObject = new GameObject("ConfiguredRenderer");
+        configuredObject.transform.SetParent(root.transform, false);
+        var configured = configuredObject.AddComponent<MeshRenderer>();
+        var configuredMaterial = new Material(shader);
+        SetMaterialColor(configuredMaterial, baseColor);
+        configured.sharedMaterial = configuredMaterial;
+        var ignoredObject = new GameObject("IgnoredRenderer");
+        ignoredObject.transform.SetParent(root.transform, false);
+        var ignored = ignoredObject.AddComponent<MeshRenderer>();
+        var ignoredMaterial = new Material(shader);
+        SetMaterialColor(ignoredMaterial, ignoredColor);
+        ignored.sharedMaterial = ignoredMaterial;
+        var endpoint = root.AddComponent<TssPortEndpoint>();
+        Set(endpoint, "highlightRenderers", new[] { configured });
+        Set(endpoint, "highlightTransitionSpeed", 0f);
+        return (root, endpoint, configured, ignored, configuredMaterial, ignoredMaterial, baseColor);
+    }
+
+    private static void DestroyPortFixture((GameObject Root, TssPortEndpoint Endpoint, Renderer Configured, Renderer Ignored,
+        Material ConfiguredSource, Material IgnoredSource, Color BaseColor) fixture)
+    {
+        var cachedMaterials = Get<Material[][]>(fixture.Endpoint, "_materials");
+        if (cachedMaterials != null)
+            foreach (var materials in cachedMaterials)
+                foreach (var material in materials)
+                    if (material) Object.Destroy(material);
+        Object.Destroy(fixture.Root);
+        Object.Destroy(fixture.ConfiguredSource);
+        Object.Destroy(fixture.IgnoredSource);
+    }
+
+    private static Color MaterialColor(Material material) => material.HasProperty("_BaseColor")
+        ? material.GetColor("_BaseColor")
+        : material.GetColor("_Color");
+
+    private static void SetMaterialColor(Material material, Color color)
+    {
+        var property = material.HasProperty("_BaseColor") ? "_BaseColor" : "_Color";
+        material.SetColor(property, color);
+    }
+
+    private static void AssertColorEqual(Color expected, Color actual) =>
+        Assert.That(Vector4.Distance(expected, actual), Is.LessThan(0.001f));
+
+    private static void AssertColorNotEqual(Color expected, Color actual) =>
+        Assert.That(Vector4.Distance(expected, actual), Is.GreaterThan(0.001f));
 
     private static void Set(object target, string field, object value) =>
         target.GetType().GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(target, value);

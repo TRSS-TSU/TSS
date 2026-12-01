@@ -649,6 +649,7 @@ public static class TssDeviceSessionPrefabBuilder
         saveApRt.anchorMin = saveApRt.anchorMax = saveApRt.pivot = Vector2.zero;
         saveApRt.anchoredPosition = new Vector2(14f, 14f);
         var apFeedback = MakeText(apBrowserCard.transform, "BrowserFeedbackText", "", 11, TextAnchor.UpperLeft);
+        apFeedback.raycastTarget = false;
         var apFeedbackRt = apFeedback.rectTransform;
         apFeedbackRt.anchorMin = new Vector2(0f, 0f);
         apFeedbackRt.anchorMax = new Vector2(1f, 0f);

@@ -1621,28 +1621,6 @@ public sealed class TssRuntimeUi : MonoBehaviour
                 "WP3.DefaultRoute",
                 ref complete
             );
-            AppendChecklistLine(
-                builder,
-                result,
-                "Verify the route table",
-                "WP3.RouteEvidence",
-                ref complete
-            );
-            AppendChecklistLine(
-                builder,
-                result,
-                "Verify required endpoint connectivity",
-                "WP3.EndpointEvidence.",
-                ref complete,
-                prefix: true
-            );
-            AppendChecklistLine(
-                builder,
-                result,
-                "Save the CN-1 configuration",
-                "WP3.Save",
-                ref complete
-            );
         }
         else
         {
@@ -1679,13 +1657,6 @@ public sealed class TssRuntimeUi : MonoBehaviour
                 result,
                 "Obtain the TestLaptop DHCP lease",
                 "WP4.Dhcp",
-                ref complete
-            );
-            AppendChecklistLine(
-                builder,
-                result,
-                "Run the required TestLaptop diagnostics",
-                "WP4.Diagnostics",
                 ref complete
             );
             AppendChecklistLine(
@@ -2568,6 +2539,9 @@ public sealed class TssRuntimeUi : MonoBehaviour
 
     private void ApplyGameplayInputLock(bool locked)
     {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        if (locked) WebGLMouseLook.Release();
+#endif
         if (locked == _controlsLocked)
             return;
 
@@ -2587,8 +2561,13 @@ public sealed class TssRuntimeUi : MonoBehaviour
         }
         else
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // Closing a menu must not re-capture without a fresh browser gesture.
+            WebGLMouseLook.Release();
+#else
             Cursor.lockState = _previousCursorLockMode;
             Cursor.visible = _previousCursorVisible;
+#endif
         }
 
         if (playerController)

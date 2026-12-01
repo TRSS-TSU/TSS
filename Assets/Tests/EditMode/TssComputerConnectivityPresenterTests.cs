@@ -7,6 +7,63 @@ using Object = UnityEngine.Object;
 public sealed class TssComputerConnectivityPresenterTests
 {
     [Test]
+    public void HostLayer2UsesModeledPeerAndPreservesUnmodeledFallback()
+    {
+        var sessionObject = new GameObject("HostLayer2Session");
+        var session = sessionObject.AddComponent<TssTrainingSession>();
+        typeof(TssTrainingSession).GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(session, null);
+        var scenario = ScriptableObject.CreateInstance<TssScenarioDefinition>();
+        scenario.networkScenario = new NetworkScenarioConfig
+        {
+            enableLayer23Simulation = true,
+            roleBindings = new[] { new NetworkRoleBinding { role = "AN-1", deviceKey = "AN-1", category = EquipmentCategory.Switch } }
+        };
+        session.BeginScenario(scenario);
+
+        var root = new GameObject("HostLayer2Fixture");
+        var endpoint = root.AddComponent<TssPortEndpoint>();
+        endpoint.Configure("Endpoint:IT1:Eth01", null);
+        var state = session.NetworkState;
+        var profile = state.Profile;
+        var accessSwitch = state.GetOrCreateDevice("AN-1", EquipmentCategory.Switch, "AN-1");
+        accessSwitch.Interfaces["Fa0/2"] = new NetworkInterfaceState
+        {
+            Name = "Fa0/2", AdminUp = true, CarrierUp = true, AccessVlan = profile.ManagementVlan
+        };
+        AddEffectivePath(session, root.transform, endpoint, accessSwitch);
+        var accessPort = accessSwitch.Interfaces["Fa0/2"];
+
+        try
+        {
+            Assert.IsTrue(state.IsEndpointLogicalLayer1Available(session, endpoint.EndpointId));
+            Assert.IsFalse(state.IsEndpointLogicalLayer2Available(session, endpoint.EndpointId),
+                "An absent peer access VLAN must keep the host at Layer 1 only.");
+
+            accessSwitch.Vlans[profile.ManagementVlan] = profile.ManagementVlanName;
+            Assert.IsTrue(state.IsEndpointLogicalLayer2Available(session, endpoint.EndpointId));
+
+            accessSwitch.SuspendedVlans.Add(profile.ManagementVlan);
+            Assert.IsFalse(state.IsEndpointLogicalLayer2Available(session, endpoint.EndpointId));
+            accessSwitch.SuspendedVlans.Clear();
+
+            accessPort.AdminUp = false;
+            Assert.IsFalse(state.IsEndpointLogicalLayer1Available(session, endpoint.EndpointId));
+            Assert.IsFalse(state.IsEndpointLogicalLayer2Available(session, endpoint.EndpointId));
+
+            accessPort.AdminUp = true;
+            accessPort.EndpointId = null;
+            Assert.IsTrue(state.IsEndpointLogicalLayer2Available(session, endpoint.EndpointId),
+                "An effective path with no modeled peer interface retains the compatibility fallback.");
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+            Object.DestroyImmediate(scenario);
+            Object.DestroyImmediate(sessionObject);
+        }
+    }
+
+    [Test]
     public void DataGatewayRequiresRouterStateBeforeShowingConnectedLayer3()
     {
         var sessionObject = new GameObject("UnconfiguredRouterSession");
@@ -152,6 +209,7 @@ public sealed class TssComputerConnectivityPresenterTests
         endpointState.Mask = "255.255.255.0";
         endpointState.Gateway = profile.ManagementNetwork + ".1";
         var accessSwitch = ConfigureLocalTopology(state, endpointState);
+        var accessPort = accessSwitch.Interfaces["Fa0/2"];
 
         var presenterRoot = new GameObject("Workstation");
         presenterRoot.transform.position = new Vector3(10000f, 10000f, 10000f);
@@ -167,25 +225,22 @@ public sealed class TssComputerConnectivityPresenterTests
 
         try
         {
-            endpointState.Layer1Connected = false;
-            endpointState.Layer2Connected = false;
+            accessPort.AdminUp = false;
             session.NotifyNetworkStateChanged();
             AssertScreens(monitor, secondaryMonitor, monitorTextures1.Layer1Disconnected, monitorTextures2.Layer2Disconnected);
 
-            endpointState.Layer1Connected = true;
-            endpointState.Layer2Connected = false;
-            accessSwitch.Interfaces["Fa0/2"].AccessVlan = profile.DeadVlan;
+            accessPort.AdminUp = true;
+            accessPort.AccessVlan = profile.DeadVlan;
             Assert.AreEqual(2, new TssNetworkReachabilityEvaluator(state).Evaluate(endpointState.Key, endpointState.Gateway).FailedLayer);
             session.NotifyNetworkStateChanged();
             AssertScreens(monitor, secondaryMonitor, monitorTextures1.Layer1Connected, monitorTextures2.Layer2Disconnected);
 
-            accessSwitch.Interfaces["Fa0/2"].AccessVlan = profile.ManagementVlan;
+            accessPort.AccessVlan = profile.ManagementVlan;
             endpointState.Gateway = "192.0.2.1";
             session.NotifyNetworkStateChanged();
             AssertScreens(monitor, secondaryMonitor, monitorTextures1.Layer2Connected, monitorTextures2.Layer3Disconnected);
 
             endpointState.Gateway = profile.ManagementNetwork + ".1";
-            endpointState.Layer2Connected = true;
             state.SetProviderDemarcConnected(false);
             var managementGatewayProbe = new TssNetworkReachabilityEvaluator(state).Evaluate(endpointState.Key, endpointState.Gateway);
             Assert.IsTrue(managementGatewayProbe.Success, managementGatewayProbe.Diagnostic);

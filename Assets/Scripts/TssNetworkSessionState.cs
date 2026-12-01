@@ -60,6 +60,9 @@ public sealed class TssNetworkRunProfile
     public readonly bool RequireAccessPointUplink;
     public readonly bool RequireAccessPointSwitchPort;
     public readonly bool RequireAccessPointConfiguration;
+    public readonly bool RequireAccessPointManagementAddress;
+    public readonly bool RequireAccessPointAdminPasswordChange;
+    public readonly bool RequireAccessPointWpsDisabled;
     public readonly bool RequireLaptopAssociation;
     public readonly bool RequireDhcpLease;
     public readonly bool RequireLaptopDiagnostics;
@@ -131,6 +134,9 @@ public sealed class TssNetworkRunProfile
         RequireAccessPointUplink = config?.requireAccessPointUplink ?? true;
         RequireAccessPointSwitchPort = config?.requireAccessPointSwitchPort ?? true;
         RequireAccessPointConfiguration = config?.requireAccessPointConfiguration ?? true;
+        RequireAccessPointManagementAddress = config?.requireAccessPointManagementAddress ?? false;
+        RequireAccessPointAdminPasswordChange = config?.requireAccessPointAdminPasswordChange ?? false;
+        RequireAccessPointWpsDisabled = config?.requireAccessPointWpsDisabled ?? false;
         RequireLaptopAssociation = config?.requireLaptopAssociation ?? true;
         RequireDhcpLease = config?.requireDhcpLease ?? true;
         RequireLaptopDiagnostics = config?.requireLaptopDiagnostics ?? true;
@@ -279,33 +285,31 @@ public sealed class TssNetworkSessionState
 
     public bool IsEndpointLogicalLayer2Available(TssTrainingSession session, string endpointId)
     {
-        if (!TryGetLogicalInterface(endpointId, out var device, out var iface))
-            return IsEndpointLogicalLayer1Available(session, endpointId);
-
-        if (!device.IsInterfaceOperational(iface))
+        if (!IsEndpointLogicalLayer1Available(session, endpointId))
             return false;
 
-        if (device.Category != EquipmentCategory.Switch)
-            return true;
-        return iface.IsTrunk
-            ? iface.AllowedVlans != null && iface.AllowedVlans.Any(vlan => IsActiveVlan(device, vlan))
-            : IsActiveVlan(device, iface.AccessVlan);
+        if (TryGetLogicalInterface(endpointId, out var device, out var iface))
+            return IsLogicalInterfaceLayer2Available(device, iface);
+
+        foreach (var path in session.GetEffectivePhysicalPaths())
+        {
+            var peerId = string.Equals(path.EndpointAId, endpointId, StringComparison.OrdinalIgnoreCase)
+                ? path.EndpointBId
+                : string.Equals(path.EndpointBId, endpointId, StringComparison.OrdinalIgnoreCase)
+                    ? path.EndpointAId
+                    : null;
+            if (peerId != null && TryGetLogicalInterface(peerId, out device, out iface))
+                return IsLogicalInterfaceLayer2Available(device, iface);
+        }
+
+        return true;
     }
     public bool IsEndpointLayer2Available(string endpointId)
     {
         if (!TryGetInterfaceByEndpoint(endpointId, out var device, out var iface))
             return true;
 
-        if (!device.IsInterfaceOperational(iface))
-            return false;
-
-        if (device.Category != EquipmentCategory.Switch)
-            return true;
-
-        if (iface.IsTrunk)
-            return iface.AllowedVlans != null && iface.AllowedVlans.Any(vlan => IsActiveVlan(device, vlan));
-
-        return IsActiveVlan(device, iface.AccessVlan);
+        return IsLogicalInterfaceLayer2Available(device, iface);
     }
 
     private bool IsEndpointLocallyLayer1Available(TssTrainingSession session, string endpointId)
@@ -391,6 +395,19 @@ public sealed class TssNetworkSessionState
         if (vlan == 1) return true;
         return device.Vlans.ContainsKey(vlan) && !device.IsVlanSuspended(vlan);
     }
+
+    private static bool IsLogicalInterfaceLayer2Available(NetworkDeviceState device, NetworkInterfaceState iface)
+    {
+        if (!device.IsInterfaceOperational(iface))
+            return false;
+
+        if (device.Category != EquipmentCategory.Switch)
+            return true;
+
+        return iface.IsTrunk
+            ? iface.AllowedVlans != null && iface.AllowedVlans.Any(vlan => IsActiveVlan(device, vlan))
+            : IsActiveVlan(device, iface.AccessVlan);
+    }
     public EndpointNetworkState GetOrCreateEndpoint(string key, string role, EquipmentCategory category = EquipmentCategory.DesktopPc)
     {
         if (_endpoints.TryGetValue(key, out var state))
@@ -447,7 +464,7 @@ public sealed class TssNetworkSessionState
         return false;
     }
 
-    public bool TryConfigureAccessPoint(string sourceKey, string ssid, string adminPassword, string passphrase, string channel, bool wpsDisabled, out string error)
+    public bool TryConfigureAccessPoint(string sourceKey, string managementAddress, string ssid, string adminPassword, string passphrase, string channel, bool wpsDisabled, out string error)
     {
         error = string.Empty;
         if (!AccessPoint.UplinkConnected)
@@ -461,18 +478,33 @@ public sealed class TssNetworkSessionState
             error = reachability.Diagnostic;
             return false;
         }
-        if (!string.Equals((ssid ?? string.Empty).Trim(), Profile.Ssid, StringComparison.Ordinal)
-            || !string.Equals((adminPassword ?? string.Empty).Trim(), Profile.ApAdminPassword, StringComparison.Ordinal)
-            || !string.Equals((passphrase ?? string.Empty).Trim(), Profile.WifiPassphrase, StringComparison.Ordinal)
-            || !int.TryParse(channel, out var parsedChannel) || parsedChannel != Profile.WirelessChannel
-            || !wpsDisabled)
+        var configuredAddress = string.Equals((managementAddress ?? string.Empty).Trim(), Profile.ApManagementAddress, StringComparison.Ordinal);
+        var configuredWireless = string.Equals((ssid ?? string.Empty).Trim(), Profile.Ssid, StringComparison.Ordinal)
+            && string.Equals((passphrase ?? string.Empty).Trim(), Profile.WifiPassphrase, StringComparison.Ordinal)
+            && int.TryParse(channel, out var parsedChannel) && parsedChannel == Profile.WirelessChannel;
+        var changedPassword = !string.Equals(Profile.ApAdminPassword, "admin", StringComparison.Ordinal)
+            && string.Equals((adminPassword ?? string.Empty).Trim(), Profile.ApAdminPassword, StringComparison.Ordinal);
+
+        AccessPoint.ManagementAddress = (managementAddress ?? string.Empty).Trim();
+        AccessPoint.ManagementAddressConfigured = configuredAddress;
+        AccessPoint.WirelessSettingsConfigured = configuredWireless;
+        AccessPoint.AdminPasswordChanged = changedPassword;
+        AccessPoint.WpsDisabled = wpsDisabled;
+        AccessPoint.Configured = configuredAddress && configuredWireless && changedPassword && wpsDisabled;
+        if (configuredWireless) AccessPoint.Ssid = Profile.Ssid;
+
+        if (!configuredAddress || !configuredWireless || !changedPassword || !wpsDisabled)
         {
-            error = "AP settings do not match the wireless SOP.";
+            error = string.Join(" ", new[]
+            {
+                configuredAddress ? null : "Enter the assigned AP management IP.",
+                configuredWireless ? null : "AP wireless settings do not match the Binder.",
+                changedPassword ? null : "Change the AP administrator password to the assigned non-default value.",
+                wpsDisabled ? null : "Disable WPS."
+            }.Where(x => x != null));
             return false;
         }
 
-        AccessPoint.Configured = true;
-        AccessPoint.Ssid = Profile.Ssid;
         return true;
     }
 
@@ -600,6 +632,11 @@ public sealed class TssNetworkSessionSnapshot
         foreach (var item in state.Evidence) Evidence.Add(item);
         AccessPoint.UplinkConnected = state.AccessPoint.UplinkConnected;
         AccessPoint.Configured = state.AccessPoint.Configured;
+        AccessPoint.ManagementAddress = state.AccessPoint.ManagementAddress;
+        AccessPoint.ManagementAddressConfigured = state.AccessPoint.ManagementAddressConfigured;
+        AccessPoint.WirelessSettingsConfigured = state.AccessPoint.WirelessSettingsConfigured;
+        AccessPoint.AdminPasswordChanged = state.AccessPoint.AdminPasswordChanged;
+        AccessPoint.WpsDisabled = state.AccessPoint.WpsDisabled;
         AccessPoint.Ssid = state.AccessPoint.Ssid;
         AccessPoint.AssociatedEndpointKey = state.AccessPoint.AssociatedEndpointKey;
         AccessPoint.AssociatedSsid = state.AccessPoint.AssociatedSsid;
@@ -742,6 +779,11 @@ public sealed class TssWirelessAccessPointState
 {
     public bool UplinkConnected;
     public bool Configured;
+    public string ManagementAddress;
+    public bool ManagementAddressConfigured;
+    public bool WirelessSettingsConfigured;
+    public bool AdminPasswordChanged;
+    public bool WpsDisabled;
     public string Ssid;
     public string AssociatedEndpointKey;
     public string AssociatedSsid;

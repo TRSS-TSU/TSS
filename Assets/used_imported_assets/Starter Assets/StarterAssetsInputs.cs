@@ -74,7 +74,15 @@ namespace StarterAssets
 
 		private void OnApplicationFocus(bool hasFocus)
 		{
+#if UNITY_WEBGL && !UNITY_EDITOR
+			if (!hasFocus)
+			{
+				look = Vector2.zero;
+				WebGLMouseLook.Release();
+			}
+#else
 			SetCursorState(cursorLocked);
+#endif
 		}
 
 		private void SetCursorState(bool newState)

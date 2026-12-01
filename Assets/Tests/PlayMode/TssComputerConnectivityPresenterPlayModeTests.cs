@@ -26,6 +26,12 @@ public sealed class TssComputerConnectivityPresenterPlayModeTests
         endpointState.Address = profile.ManagementNetwork + ".11";
         endpointState.Mask = "255.255.255.0";
         endpointState.Gateway = profile.ManagementNetwork + ".1";
+        var accessSwitch = state.GetOrCreateDevice("AN-1", EquipmentCategory.Switch, "AN-1");
+        var accessPort = new NetworkInterfaceState
+        {
+            Name = "Fa0/2", AdminUp = true, CarrierUp = true, AccessVlan = profile.DeadVlan
+        };
+        accessSwitch.Interfaces[accessPort.Name] = accessPort;
 
         var root = new GameObject("ConnectivityPlayModeWorkstation");
         root.transform.position = new Vector3(10000f, 10000f, 10000f);
@@ -38,23 +44,31 @@ public sealed class TssComputerConnectivityPresenterPlayModeTests
         SetPrivateField(presenter, "endpoint", endpoint);
         SetPrivateField(presenter, "monitor", first);
         SetPrivateField(presenter, "secondaryMonitor", second);
-        AddEffectivePath(session, root.transform, endpoint);
+        AddEffectivePath(session, root.transform, endpoint, accessPort);
 
         try
         {
             yield return null;
 
-            endpointState.Layer1Connected = true;
-            endpointState.Layer2Connected = false;
             session.NotifyNetworkStateChanged();
             yield return null;
+            Assert.IsTrue(state.IsEndpointLogicalLayer1Available(session, endpoint.EndpointId));
+            Assert.IsFalse(state.IsEndpointLogicalLayer2Available(session, endpoint.EndpointId));
             AssertScreens(first, second, firstTexture.Layer1Connected, secondTexture.Layer2Disconnected);
 
-            endpointState.Layer2Connected = true;
+            accessSwitch.Vlans[profile.ManagementVlan] = profile.ManagementVlanName;
+            accessPort.AccessVlan = profile.ManagementVlan;
             endpointState.Gateway = "192.0.2.1";
             session.NotifyNetworkStateChanged();
             yield return null;
+            Assert.IsTrue(state.IsEndpointLogicalLayer2Available(session, endpoint.EndpointId));
             AssertScreens(first, second, firstTexture.Layer2Connected, secondTexture.Layer3Disconnected);
+
+            accessPort.AdminUp = false;
+            session.NotifyNetworkStateChanged();
+            yield return null;
+            Assert.IsFalse(state.IsEndpointLogicalLayer1Available(session, endpoint.EndpointId));
+            AssertScreens(first, second, firstTexture.Layer1Disconnected, secondTexture.Layer2Disconnected);
         }
         finally
         {
@@ -98,12 +112,14 @@ public sealed class TssComputerConnectivityPresenterPlayModeTests
         target.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(target, value);
     }
 
-    private static void AddEffectivePath(TssTrainingSession session, Transform parent, TssPortEndpoint endpoint)
+    private static void AddEffectivePath(TssTrainingSession session, Transform parent, TssPortEndpoint endpoint,
+        NetworkInterfaceState accessPort)
     {
         var switchObject = new GameObject("SwitchPort");
         switchObject.transform.SetParent(parent, false);
         var switchEndpoint = switchObject.AddComponent<TssPortEndpoint>();
         switchEndpoint.Configure("AN-1:Fa0/2", null);
+        accessPort.EndpointId = switchEndpoint.EndpointId;
         var connections = (System.Collections.IList)typeof(TssTrainingSession)
             .GetField("_physicalConnections", BindingFlags.Instance | BindingFlags.NonPublic)
             .GetValue(session);

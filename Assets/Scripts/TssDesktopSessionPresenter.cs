@@ -34,6 +34,7 @@ public sealed class TssDesktopSessionPresenter : MonoBehaviour
     [SerializeField] private GameObject accessPointBrowserCard;
     [SerializeField] private Text accessPointBrowserStatusText;
     [SerializeField] private InputField accessPointSsidInput;
+    [SerializeField] private InputField accessPointManagementAddressInput;
     [SerializeField] private InputField accessPointAdminPasswordInput;
     [SerializeField] private InputField accessPointPassphraseInput;
     [SerializeField] private InputField accessPointChannelInput;
@@ -216,7 +217,7 @@ public sealed class TssDesktopSessionPresenter : MonoBehaviour
         if (pcToolsCard)
             pcToolsCard.SetActive(category == EquipmentCategory.DesktopPc || category == EquipmentCategory.Laptop || category == EquipmentCategory.AccessPoint);
         if (openAccessPointBrowserButton)
-            openAccessPointBrowserButton.gameObject.SetActive(category == EquipmentCategory.DesktopPc || category == EquipmentCategory.Laptop || category == EquipmentCategory.AccessPoint);
+            openAccessPointBrowserButton.gameObject.SetActive(category == EquipmentCategory.DesktopPc || category == EquipmentCategory.Laptop);
         if (checkServerConnectionButton)
             checkServerConnectionButton.gameObject.SetActive(category == EquipmentCategory.DesktopPc || category == EquipmentCategory.Laptop);
         if (accessPointBrowserCard)
@@ -362,7 +363,8 @@ public sealed class TssDesktopSessionPresenter : MonoBehaviour
     {
         var network = networkStateForPresenter();
         var session = TssTrainingSession.Instance;
-        if (network == null || session == null)
+        if (network == null || session == null || _state == null
+            || (_state.Category != EquipmentCategory.DesktopPc && _state.Category != EquipmentCategory.Laptop))
             return;
 
         if (_redWolfPage) _redWolfPage.SetActive(false);
@@ -393,6 +395,7 @@ public sealed class TssDesktopSessionPresenter : MonoBehaviour
         }
 
         ConfigureAccessPointCard(false);
+        if (accessPointManagementAddressInput) accessPointManagementAddressInput.text = string.Empty;
         var reachable = new TssNetworkReachabilityEvaluator(network).Evaluate(_deviceKey, network.Profile.ApManagementAddress);
         if (!network.AccessPoint.UplinkConnected || !reachable.Success)
         {
@@ -415,7 +418,7 @@ public sealed class TssDesktopSessionPresenter : MonoBehaviour
     private void SaveAccessPointConfiguration()
     {
         var network = networkStateForPresenter();
-        if (network == null)
+        if (network == null || _state == null)
             return;
 
         if (_state != null && _state.Category == EquipmentCategory.Laptop)
@@ -436,6 +439,7 @@ public sealed class TssDesktopSessionPresenter : MonoBehaviour
 
         var saved = network.TryConfigureAccessPoint(
             _deviceKey,
+            accessPointManagementAddressInput ? accessPointManagementAddressInput.text : string.Empty,
             accessPointSsidInput ? accessPointSsidInput.text : string.Empty,
             accessPointAdminPasswordInput ? accessPointAdminPasswordInput.text : string.Empty,
             accessPointPassphraseInput ? accessPointPassphraseInput.text : string.Empty,
@@ -448,8 +452,7 @@ public sealed class TssDesktopSessionPresenter : MonoBehaviour
             accessPointBrowserFeedbackText.color = saved ? new Color(0.35f, 1f, 0.5f, 1f) : new Color(1f, 0.45f, 0.45f, 1f);
         }
         TssRuntimeUi.Instance?.ShowHudMessage(saved ? "AP settings saved. Guest wireless is ready for association." : error);
-        if (saved)
-            TssTrainingSession.Instance?.NotifyNetworkStateChanged();
+        TssTrainingSession.Instance?.NotifyNetworkStateChanged();
     }
 
     private void CloseAccessPointBrowser()
@@ -675,6 +678,7 @@ public sealed class TssDesktopSessionPresenter : MonoBehaviour
     {
         var title = accessPointBrowserCard ? accessPointBrowserCard.transform.Find("Header/Title")?.GetComponent<Text>() : null;
         if (title) title.text = laptop ? "GUEST WI-FI JOIN" : "ACCESS POINT MANAGEMENT";
+        SetInputRowVisible(accessPointManagementAddressInput, !laptop);
         SetInputRowVisible(accessPointAdminPasswordInput, !laptop);
         SetInputRowVisible(accessPointChannelInput, !laptop);
         if (accessPointDisableWpsToggle)

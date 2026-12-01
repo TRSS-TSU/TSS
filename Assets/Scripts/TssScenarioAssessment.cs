@@ -27,23 +27,28 @@ public static class TssScenarioAssessmentCoordinator
     {
         var passed = new List<string>();
         var unmet = new List<string>();
+        var conditions = new List<TssAssessmentCondition>();
         var result = new TssPhysicalWorkPackageEvaluator(session).Evaluate();
         foreach (var condition in result.Conditions)
         {
+            conditions.Add(new TssAssessmentCondition(condition.Id, condition.Label, condition.IsComplete));
             if (condition.IsComplete) passed.Add(condition.Label);
             else unmet.Add(condition.Label);
         }
-        return new TssAssessmentWorkPackage(1, unmet.Count == 0, passed, unmet);
+        return new TssAssessmentWorkPackage(1, unmet.Count == 0, passed, unmet, conditions);
     }
 
     private static TssAssessmentWorkPackage AssessNetwork(int workPackage, TssTrainingSession session)
     {
         var passed = new List<string>();
         var unmet = new List<string>();
+        var conditions = new List<TssAssessmentCondition>();
         if (!session || session.NetworkState == null)
         {
-            unmet.Add("Required network state is unavailable.");
-            return new TssAssessmentWorkPackage(workPackage, false, passed, unmet);
+            const string label = "Required network state is unavailable.";
+            unmet.Add(label);
+            conditions.Add(new TssAssessmentCondition($"WP{workPackage}.StateUnavailable", label, false));
+            return new TssAssessmentWorkPackage(workPackage, false, passed, unmet, conditions);
         }
 
         var evaluator = new TssNetworkWorkPackageEvaluator(session.NetworkState);
@@ -56,14 +61,19 @@ public static class TssScenarioAssessmentCoordinator
 
         foreach (var condition in result.Conditions)
         {
+            conditions.Add(new TssAssessmentCondition(condition.Id, condition.Label, condition.IsComplete));
             if (condition.IsComplete) passed.Add(condition.Label);
             else unmet.Add(condition.Label);
         }
 
         if (passed.Count == 0 && unmet.Count == 0)
-            unmet.Add($"WP{workPackage} has no verifiable current-state criteria.");
+        {
+            var label = $"WP{workPackage} has no verifiable current-state criteria.";
+            unmet.Add(label);
+            conditions.Add(new TssAssessmentCondition($"WP{workPackage}.NoVerifiableCriteria", label, false));
+        }
 
-        return new TssAssessmentWorkPackage(workPackage, unmet.Count == 0, passed, unmet);
+        return new TssAssessmentWorkPackage(workPackage, unmet.Count == 0, passed, unmet, conditions);
     }
 }
 
@@ -101,13 +111,29 @@ public sealed class TssAssessmentWorkPackage
     public readonly bool IsComplete;
     public readonly IReadOnlyList<string> CompletedCriteria;
     public readonly IReadOnlyList<string> UnmetCriteria;
+    public readonly IReadOnlyList<TssAssessmentCondition> Conditions;
 
-    public TssAssessmentWorkPackage(int workPackage, bool isComplete, IReadOnlyList<string> completedCriteria, IReadOnlyList<string> unmetCriteria)
+    public TssAssessmentWorkPackage(int workPackage, bool isComplete, IReadOnlyList<string> completedCriteria, IReadOnlyList<string> unmetCriteria, IReadOnlyList<TssAssessmentCondition> conditions = null)
     {
         WorkPackage = workPackage;
         IsComplete = isComplete;
         CompletedCriteria = completedCriteria ?? Array.Empty<string>();
         UnmetCriteria = unmetCriteria ?? Array.Empty<string>();
+        Conditions = conditions ?? Array.Empty<TssAssessmentCondition>();
+    }
+}
+
+public sealed class TssAssessmentCondition
+{
+    public readonly string Id;
+    public readonly string Label;
+    public readonly bool IsComplete;
+
+    public TssAssessmentCondition(string id, string label, bool isComplete)
+    {
+        Id = id ?? string.Empty;
+        Label = label ?? string.Empty;
+        IsComplete = isComplete;
     }
 }
 
@@ -133,6 +159,7 @@ public static class TssResultsHandoff
 public sealed class TssResultsSnapshot
 {
     public readonly TssScenarioAssessment Assessment;
+    public readonly string AttemptId;
     public readonly TssScenarioDataSnapshot Scenario;
     public readonly string StudentId;
     public readonly float ElapsedSeconds;
@@ -149,6 +176,7 @@ public sealed class TssResultsSnapshot
     private TssResultsSnapshot(TssTrainingSession session, TssScenarioAssessment assessment)
     {
         Assessment = assessment;
+        AttemptId = Guid.NewGuid().ToString("N");
         Scenario = TssScenarioDataSnapshot.Copy(session ? session.Scenario : null);
         StudentId = session ? session.StudentId ?? string.Empty : string.Empty;
         ElapsedSeconds = session ? session.ElapsedScenarioSeconds : 0f;
@@ -474,13 +502,13 @@ public sealed class TssNetworkStateSnapshot
     public readonly List<EndpointNetworkState> Endpoints = new();
     public readonly List<string> Evidence = new();
     public bool ProviderDemarcConnected;
-    public bool AccessPointUplinkConnected, AccessPointConfigured;
-    public string AccessPointSsid, AssociatedEndpointKey, AssociatedSsid;
+    public bool AccessPointUplinkConnected, AccessPointConfigured, AccessPointManagementAddressConfigured, AccessPointWirelessSettingsConfigured, AccessPointAdminPasswordChanged, AccessPointWpsDisabled;
+    public string AccessPointSsid, AccessPointManagementAddress, AssociatedEndpointKey, AssociatedSsid;
 
     public static TssNetworkStateSnapshot Copy(TssNetworkSessionState source)
     {
         if (source == null) return null;
-        var copy = new TssNetworkStateSnapshot { Profile = TssNetworkRunProfileSnapshot.Copy(source.Profile), ProviderDemarcConnected = source.ProviderDemarcConnected, AccessPointUplinkConnected = source.AccessPoint.UplinkConnected, AccessPointConfigured = source.AccessPoint.Configured, AccessPointSsid = source.AccessPoint.Ssid, AssociatedEndpointKey = source.AccessPoint.AssociatedEndpointKey, AssociatedSsid = source.AccessPoint.AssociatedSsid };
+        var copy = new TssNetworkStateSnapshot { Profile = TssNetworkRunProfileSnapshot.Copy(source.Profile), ProviderDemarcConnected = source.ProviderDemarcConnected, AccessPointUplinkConnected = source.AccessPoint.UplinkConnected, AccessPointConfigured = source.AccessPoint.Configured, AccessPointManagementAddressConfigured = source.AccessPoint.ManagementAddressConfigured, AccessPointWirelessSettingsConfigured = source.AccessPoint.WirelessSettingsConfigured, AccessPointAdminPasswordChanged = source.AccessPoint.AdminPasswordChanged, AccessPointWpsDisabled = source.AccessPoint.WpsDisabled, AccessPointSsid = source.AccessPoint.Ssid, AccessPointManagementAddress = source.AccessPoint.ManagementAddress, AssociatedEndpointKey = source.AccessPoint.AssociatedEndpointKey, AssociatedSsid = source.AccessPoint.AssociatedSsid };
         foreach (var device in source.Devices) copy.Devices.Add(device.Clone());
         foreach (var endpoint in source.Endpoints) copy.Endpoints.Add(endpoint.Clone());
         copy.Evidence.AddRange(source.Evidence);

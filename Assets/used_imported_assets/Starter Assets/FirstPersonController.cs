@@ -131,6 +131,13 @@ namespace StarterAssets
 
 		private void CameraRotation()
 		{
+#if UNITY_WEBGL && !UNITY_EDITOR
+			if (IsCurrentDeviceMouse && !WebGLMouseLook.Filter(false))
+			{
+				_input.look = Vector2.zero;
+				return;
+			}
+#endif
 			// if there is an input
 			if (_input.look.sqrMagnitude >= _threshold)
 			{
@@ -149,6 +156,11 @@ namespace StarterAssets
 				// rotate the player left and right
 				transform.Rotate(Vector3.up * _rotationVelocity);
 			}
+		}
+
+		private void OnDisable()
+		{
+			WebGLMouseLook.Release();
 		}
 
 		private void Move()

@@ -157,6 +157,14 @@ namespace StarterAssets
 			if (Mouse.current != null && (playerInput == null || playerInput.currentControlScheme != "Gamepad"))
 				allowLook = Mouse.current.rightButton.isPressed;
 #endif
+#if UNITY_WEBGL && !UNITY_EDITOR
+#if ENABLE_INPUT_SYSTEM && STARTER_ASSETS_PACKAGES_CHECKED
+			if (playerInput != null && playerInput.currentControlScheme == "Gamepad")
+				WebGLMouseLook.Release();
+			else
+#endif
+				allowLook = WebGLMouseLook.Filter(allowLook, !LockCameraPosition);
+#endif
 			if (!allowLook)
 				_input.look = Vector2.zero;
 
@@ -173,6 +181,11 @@ namespace StarterAssets
 
 			// Cinemachine will follow this target
 			CinemachineCameraTarget.transform.rotation = Quaternion.Euler(_cinemachineTargetPitch + CameraAngleOverride, _cinemachineTargetYaw, 0.0f);
+		}
+
+		private void OnDisable()
+		{
+			WebGLMouseLook.Release();
 		}
 
 		private void Move()
