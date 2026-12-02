@@ -1,0 +1,26 @@
+# Project knowledge: source and documentation; omit artwork and generated data.
+graphify-out/
+Library/
+Temp/
+Logs/
+Builds/
+Recordings/
+UserSettings/
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.svg
+*.bmp
+*.tga
+*.tif
+*.tiff
+*.ico
+*.mp4
+*.mp3
+*.wav
+*.ogg
+Assets/TextMesh Pro/
+Assets/Animations/ReadyPlayerMe/LICENSE.md
+Assets/Survivalist/StarterAssets/license.txt
