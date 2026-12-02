@@ -78,10 +78,13 @@ public sealed class TssDeviceSessionController : MonoBehaviour
     public GameObject GetControlsPrefabFor(GameObject deviceObject)
     {
         var ctx = ResolveContext(deviceObject);
-        if (ctx != null && (ctx.Category == EquipmentCategory.Switch || ctx.Category == EquipmentCategory.Router))
+        if (ctx == null || (!ctx.Rack && !ctx.PlacementStation && !ctx.Equipment))
+            return null;
+
+        if (ctx.Category == EquipmentCategory.Switch || ctx.Category == EquipmentCategory.Router)
             return terminalControlsPrefab;
 
-        if (ctx != null && ctx.Category == EquipmentCategory.Laptop && laptopControlsPrefab)
+        if (ctx.Category == EquipmentCategory.Laptop && laptopControlsPrefab)
             return laptopControlsPrefab;
 
         return desktopControlsPrefab;

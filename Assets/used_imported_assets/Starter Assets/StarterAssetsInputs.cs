@@ -71,6 +71,12 @@ namespace StarterAssets
 		}
 
 #if !UNITY_IOS || !UNITY_ANDROID
+		private void OnEnable()
+		{
+#if !UNITY_WEBGL || UNITY_EDITOR
+			SetCursorState(cursorLocked);
+#endif
+		}
 
 		private void OnApplicationFocus(bool hasFocus)
 		{
@@ -88,6 +94,7 @@ namespace StarterAssets
 		private void SetCursorState(bool newState)
 		{
 			Cursor.lockState = newState ? CursorLockMode.Locked : CursorLockMode.None;
+			Cursor.visible = !newState;
 		}
 
 #endif

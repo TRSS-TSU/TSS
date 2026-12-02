@@ -477,7 +477,7 @@ public sealed class TssWallportTerminationView : MonoBehaviour
             var pinLabel = Label(_slots[pin - 1], "Pin label", pin.ToString(), new Vector2(0f, labelY), new Vector2(29f, 20f), 15, FontStyle.Bold, new Color(0.95f, 1f, 0.77f));
             pinLabel.alignment = TextAnchor.MiddleCenter;
         }
-        Panel(_board, "Cable sheath", new Vector2(586f, -145f), new Vector2(185f, 112f), new Color(0.12f, 0.33f, 0.43f));
+        Panel(_board, "Cable sheath", new Vector2(586f, -145f), new Vector2(185f, 112f), new Color(0.42f, 0.20f, 0.55f));
         Label(_board, "Cable label", "CABLE", new Vector2(625f, -180f), new Vector2(120f, 36f), 18, FontStyle.Bold, new Color(0.73f, 0.87f, 0.90f));
         ScrambleBankPositions();
         for (var i = 0; i < 8; i++)

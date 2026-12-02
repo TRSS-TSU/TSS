@@ -62,6 +62,11 @@ public sealed class TssObjectInteractable : MonoBehaviour
     private float _previousOrthographicSize;
     private float _previousNearClipPlane;
     private float _previousFarClipPlane;
+    private CursorLockMode _previousCursorLockMode;
+    private bool _previousCursorVisible;
+    private bool _previousCursorLocked;
+    private bool _previousCursorInputForLook;
+    private bool _cursorStateCaptured;
     private bool _returnNotificationSent;
 
     private void Awake()
@@ -128,7 +133,8 @@ public sealed class TssObjectInteractable : MonoBehaviour
         if (_transition != null)
             StopCoroutine(_transition);
 
-        if (_activeInteractable == this)
+        var wasActive = _activeInteractable == this;
+        if (wasActive)
             _activeInteractable = null;
 
         _transition = null;
@@ -138,6 +144,8 @@ public sealed class TssObjectInteractable : MonoBehaviour
         SetAvatarVisible(true);
         SetCinemachine(true);
         SetPlayerControl(true);
+        if (wasActive)
+            RestoreInspectionCursor();
         SetHovered(false);
         if (shouldNotifyReturn)
             NotifyReturnedToThirdPerson();
@@ -180,8 +188,24 @@ public sealed class TssObjectInteractable : MonoBehaviour
         if (_isFirstPerson || _transition != null || !mainCamera)
             return;
 
-        if (_activeInteractable && _activeInteractable != this)
-            _activeInteractable.ReleaseFirstPersonForHandoff();
+        var previousInteractable = _activeInteractable && _activeInteractable != this ? _activeInteractable : null;
+        if (previousInteractable)
+        {
+            _previousCursorLockMode = previousInteractable._previousCursorLockMode;
+            _previousCursorVisible = previousInteractable._previousCursorVisible;
+            _previousCursorLocked = previousInteractable._previousCursorLocked;
+            _previousCursorInputForLook = previousInteractable._previousCursorInputForLook;
+            _cursorStateCaptured = previousInteractable._cursorStateCaptured;
+            previousInteractable.ReleaseFirstPersonForHandoff();
+        }
+        else
+        {
+            _previousCursorLockMode = Cursor.lockState;
+            _previousCursorVisible = Cursor.visible;
+            _previousCursorLocked = playerInput && playerInput.cursorLocked;
+            _previousCursorInputForLook = playerInput && playerInput.cursorInputForLook;
+            _cursorStateCaptured = true;
+        }
 
         var target = firstPersonView ? firstPersonView : transform;
         _activeInteractable = this;
@@ -192,6 +216,7 @@ public sealed class TssObjectInteractable : MonoBehaviour
         _thirdPersonFieldOfView = mainCamera.fieldOfView;
         ApplyRackCameraMode();
 
+        SetInspectionCursor();
         SetPlayerControl(false);
         SetAvatarVisible(false);
         SetCinemachine(false);
@@ -211,17 +236,17 @@ public sealed class TssObjectInteractable : MonoBehaviour
         if (TssDeviceSessionController.Instance && TssDeviceSessionController.Instance.IsSessionOpen)
             TssDeviceSessionController.Instance.CloseCurrentSession();
 
-        if (_activeInteractable == this)
-            _activeInteractable = null;
-
         _isFirstPerson = false;
         RestoreRackCameraMode();
         HideCanvas();
         SetAvatarVisible(true);
         StartMove(_thirdPersonPosition, _thirdPersonRotation, _thirdPersonFieldOfView, () =>
         {
+            if (_activeInteractable == this)
+                _activeInteractable = null;
             SetCinemachine(true);
             SetPlayerControl(true);
+            RestoreInspectionCursor();
             NotifyReturnedToThirdPerson();
         });
     }
@@ -242,11 +267,37 @@ public sealed class TssObjectInteractable : MonoBehaviour
 
         _transition = null;
         _isFirstPerson = false;
+        _cursorStateCaptured = false;
         RestoreRackCameraMode();
         HideCanvas();
         SetHovered(false);
         if (shouldNotifyReturn)
             NotifyReturnedToThirdPerson();
+    }
+
+    private void SetInspectionCursor()
+    {
+        if (playerInput)
+        {
+            playerInput.cursorLocked = false;
+            playerInput.cursorInputForLook = false;
+        }
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+    }
+
+    private void RestoreInspectionCursor()
+    {
+        if (!_cursorStateCaptured)
+            return;
+        if (playerInput)
+        {
+            playerInput.cursorLocked = _previousCursorLocked;
+            playerInput.cursorInputForLook = _previousCursorInputForLook;
+        }
+        Cursor.lockState = _previousCursorLockMode;
+        Cursor.visible = _previousCursorVisible;
+        _cursorStateCaptured = false;
     }
 
     private void StartMove(Vector3 position, Quaternion rotation, float fieldOfView, System.Action after = null)
@@ -357,13 +408,14 @@ public sealed class TssObjectInteractable : MonoBehaviour
         if (GetComponent<TssTerminationEntryAdapter>())
             return;
 
-        if (!canvasPrefab && TssDeviceSessionController.Instance)
-            canvasPrefab = TssDeviceSessionController.Instance.GetControlsPrefabFor(gameObject);
+        var controlsPrefab = canvasPrefab;
+        if (!controlsPrefab && TssDeviceSessionController.Instance)
+            controlsPrefab = TssDeviceSessionController.Instance.GetControlsPrefabFor(gameObject);
 
-        if (!canvasPrefab)
+        if (!controlsPrefab)
             return;
 
-        _canvasInstance = Instantiate(canvasPrefab);
+        _canvasInstance = Instantiate(controlsPrefab);
         var button = _canvasInstance.GetComponentInChildren<Button>(true);
         if (button)
             button.onClick.AddListener(ReturnToThirdPerson);

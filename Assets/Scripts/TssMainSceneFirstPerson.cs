@@ -21,7 +21,7 @@ public sealed class TssMainSceneFirstPerson : MonoBehaviour
 
     void Update()
     {
-        if (!room || room.IsInspecting || room.IsManipulatingExhibit)
+        if (!room || room.IsInspecting || room.IsManipulatingExhibit || TssObjectInteractable.ActiveInteractable)
         {
             WebGLMouseLook.Release();
             return;

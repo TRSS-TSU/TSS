@@ -19,6 +19,9 @@ public sealed class TssMenuRoom : MonoBehaviour
         public Transform[] views;
         public Transform hoverModel;
         public bool simpleInformation;
+        public bool headOnLeftInspection;
+        public bool showNamingPreview;
+        public EquipmentCategory equipmentCategory;
         public bool opensScenarioMenu;
         public bool showPackageTabs;
         public int sampleBinderTab;
@@ -68,6 +71,8 @@ public sealed class TssMenuRoom : MonoBehaviour
     bool modelDragging;
     bool pointerWasHeld, pointerPressed, pointerReleased;
     Vector3[] modelAnchors;
+    Transform[] exhibitPivots;
+    TssMenuExhibitFloat[] exhibitSpins;
     float inspectionZoom = 1f;
     Vector2 fullPanelSize, fullTitlePosition, fullBodyPosition, fullBodySize, fullBackPosition, fullAccentPosition;
     RectTransform panelBackButton;
@@ -78,8 +83,25 @@ public sealed class TssMenuRoom : MonoBehaviour
     void Start()
     {
         modelAnchors = new Vector3[stations?.Length ?? 0];
+        exhibitPivots = new Transform[modelAnchors.Length];
+        exhibitSpins = new TssMenuExhibitFloat[modelAnchors.Length];
         for (int i = 0; i < modelAnchors.Length; i++)
-            if (stations[i].hoverModel) modelAnchors[i] = stations[i].hoverModel.position;
+        {
+            var model = stations[i].hoverModel;
+            if (!model) continue;
+            var renderers = model.GetComponentsInChildren<Renderer>();
+            if (renderers.Length == 0) continue;
+            var bounds = renderers[0].bounds;
+            for (int j = 1; j < renderers.Length; j++) bounds.Encapsulate(renderers[j].bounds);
+            var pivot = new GameObject(model.name + " Spin Pivot").transform;
+            pivot.SetParent(model.parent, true);
+            pivot.SetPositionAndRotation(bounds.center, model.rotation);
+            model.SetParent(pivot, true);
+            exhibitPivots[i] = pivot;
+            modelAnchors[i] = pivot.position;
+            var spin = exhibitSpins[i] = pivot.gameObject.AddComponent<TssMenuExhibitFloat>();
+            spin.height = 0f;
+        }
         if (informationPanel)
         {
             fullPanelSize = informationPanel.sizeDelta;
@@ -127,7 +149,8 @@ public sealed class TssMenuRoom : MonoBehaviour
         if (active < 0)
         {
             bool overUi = EventSystem.current && EventSystem.current.IsPointerOverGameObject();
-            bool looking = !overUi && !IsManipulatingExhibit && LookingAround();
+            bool objectInspection = TssObjectInteractable.ActiveInteractable;
+            bool looking = !objectInspection && !overUi && !IsManipulatingExhibit && LookingAround();
 #if UNITY_WEBGL && !UNITY_EDITOR
             looking = WebGLMouseLook.Filter(looking, !IsManipulatingExhibit);
 #endif
@@ -143,7 +166,7 @@ public sealed class TssMenuRoom : MonoBehaviour
             hovered = RaycastPointer(looking || overUi);
             int selected = FindStation(hovered);
             UpdateOutline(IsManipulatingExhibit ? pressedModel : selected);
-            var exhibit = selected >= 0 ? stations[selected].target.GetComponentInParent<TssMenuExhibitFloat>() : null;
+            var exhibit = selected >= 0 ? exhibitSpins[selected] : null;
             if (exhibit != focusedExhibit)
             {
                 if (focusedExhibit) focusedExhibit.SetFocus(false);
@@ -151,11 +174,14 @@ public sealed class TssMenuRoom : MonoBehaviour
                 if (focusedExhibit) focusedExhibit.SetFocus(true);
             }
             if (promptText) promptText.text = IsManipulatingExhibit ? "DRAG  TURN MODEL     SHIFT + DRAG  ROLL     RELEASE  STOP"
-                : selected >= 0 ? (stations[selected].hoverModel ? "CLICK  INFO / DRAG  TURN / SHIFT + DRAG  ROLL  " : "LEFT CLICK  INSPECT ") + stations[selected].title.ToUpperInvariant()
+                : selected >= 0 ? "LEFT CLICK  INSPECT  " + stations[selected].title.ToUpperInvariant()
                 : "WASD  MOVE     HOLD RIGHT CLICK  LOOK     LEFT CLICK  INSPECT";
-            if (IsManipulatingExhibit || selected >= 0 && stations[selected].hoverModel)
+            if (active < 0)
+            {
+                if (selected >= 0 && PressedInteract()) Open(selected);
+            }
+            else if (selected == active && stations[selected].hoverModel)
                 HandleModelPointer(selected, looking || overUi);
-            else if (selected >= 0 && PressedInteract()) Open(selected);
         }
         else
         {
@@ -172,15 +198,17 @@ public sealed class TssMenuRoom : MonoBehaviour
                 {
                     var station = stations[active];
                     bool equipment = station.simpleInformation || station.hoverModel;
+                    bool binderDisplay = IsBinderDisplay(station);
                     if (equipment && !(EventSystem.current && EventSystem.current.IsPointerOverGameObject())
                         && !(sampleBinderCanvas && sampleBinderCanvas.activeSelf))
                         inspectionZoom = Mathf.Clamp(inspectionZoom * Mathf.Exp(-ScrollSteps() * inspectionZoomSensitivity), .08f, 3f);
                     float fieldOfView = previousFieldOfView;
-                    var position = equipment ? InspectionCameraPosition(station, view, out fieldOfView) : view.position;
+                    var position = equipment ? InspectionCameraPosition(station, view, out fieldOfView)
+                        : binderDisplay ? BinderInspectionCameraPosition(station, view) : view.position;
                     float blend = Time.unscaledDeltaTime * (equipment ? 20f : 10f);
                     roomCamera.transform.position = Vector3.Lerp(roomCamera.transform.position, position, blend);
                     roomCamera.fieldOfView = Mathf.Lerp(roomCamera.fieldOfView, fieldOfView, blend);
-                    var rotation = equipment ? InspectionCameraRotation(station, view) : view.rotation;
+                    var rotation = equipment || binderDisplay ? InspectionCameraRotation(station, view) : view.rotation;
                     roomCamera.transform.rotation = Quaternion.Slerp(roomCamera.transform.rotation, rotation, blend);
                 }
             }
@@ -203,15 +231,15 @@ public sealed class TssMenuRoom : MonoBehaviour
     void LateUpdate()
     {
         // Keep each exhibit's center fixed, including after releasing the mouse.
-        for (int i = 0; modelAnchors != null && i < modelAnchors.Length; i++)
-            if (stations[i].hoverModel) stations[i].hoverModel.position = modelAnchors[i];
+        for (int i = 0; exhibitPivots != null && i < exhibitPivots.Length; i++)
+            if (exhibitPivots[i]) exhibitPivots[i].position = modelAnchors[i];
     }
 
     Vector3 InspectionCameraPosition(Station station, Transform view, out float fieldOfView)
     {
         fieldOfView = previousFieldOfView;
         if (!station.target) return view.position;
-        var focus = station.hoverModel ? station.hoverModel.position : station.target.bounds.center;
+        var focus = InspectionFocus(station);
         var offset = view.position - focus;
         float originalDistance = offset.magnitude;
         if (originalDistance < .001f) return view.position;
@@ -238,13 +266,36 @@ public sealed class TssMenuRoom : MonoBehaviour
     Quaternion InspectionCameraRotation(Station station, Transform view)
     {
         if (!station.target) return view.rotation;
-        var focus = station.hoverModel ? station.hoverModel.position : station.target.bounds.center;
+        if (IsBinderDisplay(station))
+            return Quaternion.LookRotation(station.target.transform.forward, Vector3.up);
+        var focus = InspectionFocus(station);
         var direction = Quaternion.Inverse(view.rotation) * (focus - view.position);
         // Keep the model at its authored screen position beside the information panel.
         float lensRatio = Mathf.Tan(roomCamera.fieldOfView * Mathf.Deg2Rad * .5f)
             / Mathf.Tan(previousFieldOfView * Mathf.Deg2Rad * .5f);
         var zoomRay = new Vector3(direction.x * lensRatio, direction.y * lensRatio, direction.z);
         return view.rotation * Quaternion.FromToRotation(zoomRay, direction);
+    }
+
+    Vector3 BinderInspectionCameraPosition(Station station, Transform view)
+    {
+        var focus = station.target.bounds.center;
+        var rotation = InspectionCameraRotation(station, view);
+        float distance = Vector3.Distance(view.position, focus);
+        float halfWidth = distance * Mathf.Tan(roomCamera.fieldOfView * Mathf.Deg2Rad * .5f) * roomCamera.aspect;
+        return focus - rotation * Vector3.forward * distance + rotation * Vector3.right * (halfWidth * .54f);
+    }
+
+    static bool IsBinderDisplay(Station station)
+    {
+        return station != null && station.headOnLeftInspection;
+    }
+
+    Vector3 InspectionFocus(Station station)
+    {
+        return station.hoverModel && active >= 0 && active < exhibitPivots.Length && exhibitPivots[active]
+            ? exhibitPivots[active].position
+            : station.hoverModel ? station.hoverModel.position : station.target.bounds.center;
     }
 
     int FindStation(Collider hit)
@@ -286,7 +337,7 @@ public sealed class TssMenuRoom : MonoBehaviour
         if (modelDragging && HeldInteract())
         {
             var delta = pointer - previousPointerPosition;
-            var model = stations[pressedModel].hoverModel;
+            var model = exhibitPivots[pressedModel];
             if (model)
             {
                 if (RollingModel())
@@ -296,7 +347,6 @@ public sealed class TssMenuRoom : MonoBehaviour
                     model.Rotate(roomCamera.transform.up, -delta.x * modelRotationSpeed, Space.World);
                     model.Rotate(roomCamera.transform.right, delta.y * modelRotationSpeed, Space.World);
                 }
-                model.position = modelAnchors[pressedModel];
             }
         }
         previousPointerPosition = pointer;
@@ -328,6 +378,7 @@ public sealed class TssMenuRoom : MonoBehaviour
             previousPlayerEnabled = player && player.enabled;
         }
         active = index;
+        SetExhibitSpinning(false);
         inspectionZoom = 1f;
         roomCamera.fieldOfView = previousFieldOfView;
         UpdateOutline(-1);
@@ -352,6 +403,7 @@ public sealed class TssMenuRoom : MonoBehaviour
         if (sampleBinderCanvas) sampleBinderCanvas.SetActive(false);
         if (openSampleBinderButton) openSampleBinderButton.gameObject.SetActive(false);
         active = -1;
+        SetExhibitSpinning(true);
         inspectionZoom = 1f;
         if (scenarioCanvas) scenarioCanvas.SetActive(false);
         roomCamera.transform.SetPositionAndRotation(previousPosition, previousRotation);
@@ -379,9 +431,14 @@ public sealed class TssMenuRoom : MonoBehaviour
     void ShowPage()
     {
         var station = stations[active];
-        SetInformationLayout(station.simpleInformation);
+        SetInformationLayout(station.simpleInformation, station.showNamingPreview);
         if (titleText) titleText.text = station.title.ToUpperInvariant();
-        if (bodyText) bodyText.text = station.pages != null && station.pages.Length > 0 ? station.pages[page] : "Content forthcoming.";
+        if (bodyText)
+        {
+            bodyText.text = station.pages != null && station.pages.Length > 0 ? station.pages[page] : "Content forthcoming.";
+            if (station.showNamingPreview)
+                bodyText.text += "\n\nNAMING PREVIEW\n" + GetNamingGuidance(station.equipmentCategory);
+        }
         if (pageText) pageText.text = (page + 1) + " / " + Mathf.Max(1, station.pages?.Length ?? 0);
         if (sectionText) sectionText.text = station.pageTitles != null && page < station.pageTitles.Length ? station.pageTitles[page] : "FIELD NOTES";
         if (accentBar) accentBar.color = station.accent;
@@ -405,14 +462,41 @@ public sealed class TssMenuRoom : MonoBehaviour
         }
     }
 
-    void SetInformationLayout(bool simple)
+    static string GetNamingGuidance(EquipmentCategory category)
+    {
+        return category switch
+        {
+            EquipmentCategory.Router => "Local code: CN-# (Core Node / router), e.g. CN-1",
+            EquipmentCategory.Switch => "Local code: AN-# (Access Node / switch), e.g. AN-1",
+            EquipmentCategory.Printer => "Location + number, e.g. Reception2",
+            EquipmentCategory.DesktopPc => "Location + number, e.g. IT1 or Reception1",
+            EquipmentCategory.Server => "IT# - e.g. IT2",
+            EquipmentCategory.Pdu => "PDU# - e.g. PDU1",
+            EquipmentCategory.PatchPanel => "Patch# - e.g. Patch1",
+            EquipmentCategory.AccessPoint => "AP-# - e.g. AP-1",
+            EquipmentCategory.Laptop => "TestLaptop",
+            _ => "Use the name assigned in the scenario Binder."
+        };
+    }
+
+    void SetExhibitSpinning(bool spinning)
+    {
+        for (int i = 0; exhibitSpins != null && i < exhibitSpins.Length; i++)
+            if (exhibitSpins[i]) exhibitSpins[i].enabled = spinning;
+    }
+
+    void SetInformationLayout(bool simple, bool namingPreview)
     {
         if (!informationPanel) return;
-        informationPanel.sizeDelta = simple ? new Vector2(fullPanelSize.x, 420f) : fullPanelSize;
+        informationPanel.sizeDelta = namingPreview ? new Vector2(fullPanelSize.x, 480f)
+            : simple ? new Vector2(fullPanelSize.x, 420f) : fullPanelSize;
         titleText.rectTransform.anchoredPosition = simple ? new Vector2(fullTitlePosition.x, 130f) : fullTitlePosition;
-        bodyText.rectTransform.anchoredPosition = simple ? new Vector2(fullBodyPosition.x, -5f) : fullBodyPosition;
-        bodyText.rectTransform.sizeDelta = simple ? new Vector2(fullBodySize.x, 180f) : fullBodySize;
-        if (panelBackButton) panelBackButton.anchoredPosition = simple ? new Vector2(fullBackPosition.x, -160f) : fullBackPosition;
+        bodyText.rectTransform.anchoredPosition = namingPreview ? new Vector2(fullBodyPosition.x, -20f)
+            : simple ? new Vector2(fullBodyPosition.x, -5f) : fullBodyPosition;
+        bodyText.rectTransform.sizeDelta = namingPreview ? new Vector2(fullBodySize.x, 260f)
+            : simple ? new Vector2(fullBodySize.x, 180f) : fullBodySize;
+        if (panelBackButton) panelBackButton.anchoredPosition = namingPreview ? new Vector2(fullBackPosition.x, -205f)
+            : simple ? new Vector2(fullBackPosition.x, -160f) : fullBackPosition;
         if (accentBar) accentBar.rectTransform.anchoredPosition = simple ? new Vector2(fullAccentPosition.x, 207f) : fullAccentPosition;
     }
 

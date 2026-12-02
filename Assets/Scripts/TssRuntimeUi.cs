@@ -1075,6 +1075,15 @@ public sealed class TssRuntimeUi : MonoBehaviour
         _objectiveText = _hudRoot.Find("ObjectiveText")?.GetComponent<Text>();
         if (_objectiveText)
         {
+            var backdrop = _hudRoot.Find("ObjectiveTextBackdrop")?.GetComponent<Image>();
+            if (backdrop)
+            {
+                backdrop.type = Image.Type.Sliced;
+                backdrop.color = new Color(0.12f, 0.19f, 0.29f, 0.96f);
+            }
+            _objectiveText.color = new Color(0.90f, 0.96f, 1f);
+            _objectiveText.fontStyle = FontStyle.Bold;
+            _objectiveText.alignment = TextAnchor.MiddleLeft;
             _objectiveText.resizeTextMaxSize = _objectiveText.fontSize;
             _objectiveText.resizeTextMinSize = Mathf.Min(20, _objectiveText.fontSize);
             _objectiveText.resizeTextForBestFit = true;
