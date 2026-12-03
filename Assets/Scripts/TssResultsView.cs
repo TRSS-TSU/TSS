@@ -26,6 +26,9 @@ public sealed class TssResultsView : MonoBehaviour
     private int _panelIndex;
     private Coroutine _panelTransition;
     private const float PanelTransitionSeconds = .28f;
+    private Button _submitResultsButton;
+    private Text _submissionStatus;
+    private TssResultsSnapshot _snapshot;
 
     private void Awake()
     {
@@ -49,6 +52,9 @@ public sealed class TssResultsView : MonoBehaviour
         if (noResultsState) noResultsState.SetActive(!hasResults);
         if (!hasResults) return;
 
+        _snapshot = snapshot;
+        EnsureSubmissionControls();
+        RefreshSubmissionStatus(TssScormSession.GetState());
         var assessment = snapshot.Assessment;
         if (scenarioText)
             scenarioText.text = string.IsNullOrWhiteSpace(assessment.ScenarioName) ? "Scenario unavailable" : assessment.ScenarioName;
@@ -56,9 +62,12 @@ public sealed class TssResultsView : MonoBehaviour
         {
             var elapsed = Mathf.FloorToInt(snapshot.ElapsedSeconds);
             var elapsedText = $"TIME: {elapsed / 3600:00}:{elapsed / 60 % 60:00}:{elapsed % 60:00}";
-            var completionText = assessment.IsComplete ? "COMPLETE" : "INCOMPLETE";
-            overallSummary.text = $"{completionText} | {elapsedText} | SCORM: NOT LINKED | SCORE PENDING | RUN: {snapshot.AttemptId[..8].ToUpperInvariant()}";
-            overallSummary.color = assessment.IsComplete ? new Color(.35f, 1f, .55f) : new Color(1f, .75f, .3f);
+            var graded = snapshot.Rubric;
+            var passed = graded != null ? graded.IsValid && graded.Passed : assessment.IsComplete;
+            var completionText = graded != null ? graded.IsValid ? (passed ? "PASS" : "FAIL") : "RUBRIC ERROR" : assessment.IsComplete ? "COMPLETE" : "INCOMPLETE";
+            var scoreText = graded == null ? "RUBRIC PENDING" : graded.IsValid ? graded.Score.ToString("0.##") + "/100" : "UNAVAILABLE";
+            overallSummary.text = $"{completionText} | {elapsedText} | SCORE: {scoreText} | RUN: {snapshot.AttemptId[..8].ToUpperInvariant()}";
+            overallSummary.color = passed ? new Color(.35f, 1f, .55f) : new Color(1f, .75f, .3f);
         }
 
         if (!workPackageContainer || !resultCardPrefab) return;
@@ -72,7 +81,7 @@ public sealed class TssResultsView : MonoBehaviour
         {
             if (workPackageIndex >= pages.Count) break;
             var card = Instantiate(resultCardPrefab, pages[workPackageIndex++]).GetComponent<TssResultsCard>();
-            if (card) card.Bind(workPackage);
+            if (card) card.Bind(workPackage, snapshot.Rubric);
         }
         ShowPanel(0);
         RenderDeviceConfigurations(snapshot.DeviceConfigurations);
@@ -144,12 +153,56 @@ public sealed class TssResultsView : MonoBehaviour
         if (deviceConfigurationText)
         {
             deviceConfigurationText.supportRichText = true;
-            var starting = device.IsStartingConfiguration ? "<color=#FFFFFF>STARTING CONFIGURATION — NO TERMINAL CHANGES RECORDED</color>\n\n" : string.Empty;
+            var starting = device.IsStartingConfiguration ? "<color=#FFFFFF>STARTING CONFIGURATION â€” NO TERMINAL CHANGES RECORDED</color>\n\n" : string.Empty;
             deviceConfigurationText.text = starting + TssCliCommandProcessor.BuildResultsShowReview(device.Configuration, device.PossibleIncorrectConfiguration, device.ConfigurationErrors);
         }
     }
 
     private static string TabLabel(TssDeviceConfigurationSnapshot device) => (device.ExpectedRole.Length == 0 ? "EXTRA " : string.Empty) + device.Category.ToString().ToUpperInvariant() + " - " + device.Label;
+
+    private void EnsureSubmissionControls()
+    {
+        if (_submitResultsButton || !mainMenuButton) return;
+        _submitResultsButton = Instantiate(mainMenuButton, mainMenuButton.transform.parent);
+        _submitResultsButton.name = "SubmitResultsButton";
+        _submitResultsButton.onClick = new Button.ButtonClickedEvent();
+        var rect = _submitResultsButton.GetComponent<RectTransform>();
+        rect.anchoredPosition += new Vector2(330f, 0f);
+        _submitResultsButton.onClick.AddListener(SubmitResults);
+        var label = _submitResultsButton.GetComponentInChildren<Text>();
+        var statusObject = new GameObject("LmsSubmissionStatus", typeof(RectTransform), typeof(Text));
+        statusObject.transform.SetParent(mainMenuButton.transform.parent, false);
+        _submissionStatus = statusObject.GetComponent<Text>();
+        _submissionStatus.font = label ? label.font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        _submissionStatus.fontSize = 20;
+        _submissionStatus.supportRichText = false;
+        _submissionStatus.alignment = TextAnchor.MiddleCenter;
+        _submissionStatus.color = Color.white;
+        _submissionStatus.raycastTarget = false;
+        var statusRect = _submissionStatus.rectTransform;
+        statusRect.anchorMin = statusRect.anchorMax = new Vector2(.5f, 0f);
+        statusRect.pivot = new Vector2(.5f, 0f);
+        statusRect.anchoredPosition = new Vector2(0f, 94f);
+        statusRect.sizeDelta = new Vector2(1740f, 54f);
+    }
+
+    private void SubmitResults()
+    {
+        if (_submitResultsButton) _submitResultsButton.interactable = false;
+        if (_submissionStatus) _submissionStatus.text = "Submitting results to LMS...";
+        RefreshSubmissionStatus(TssScormSession.Submit(_snapshot));
+    }
+
+    private void RefreshSubmissionStatus(TssScormState state)
+    {
+        if (_snapshot?.Rubric != null && !_snapshot.Rubric.IsValid)
+            state = new TssScormState { mode = "invalid", message = "Scoring configuration error: " + string.Join("; ", _snapshot.Rubric.Errors) };
+        if (_submissionStatus) _submissionStatus.text = state.message;
+        if (!_submitResultsButton) return;
+        _submitResultsButton.interactable = _snapshot != null && state.CanSubmit;
+        var label = _submitResultsButton.GetComponentInChildren<Text>();
+        if (label) label.text = state.mode == "submitted" ? "SUBMITTED" : state.hasPendingSubmission ? "RETRY SUBMISSION" : "SUBMIT TO LMS";
+    }
 
     private void ReturnToMainMenu()
     {

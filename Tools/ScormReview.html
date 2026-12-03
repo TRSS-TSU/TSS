@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>TSS2 SCORM review harness</title>
+<style>body{margin:0;background:#142125;color:white;font:15px system-ui}header{padding:12px;display:flex;gap:18px;align-items:center}iframe{width:100%;height:78vh;border:0}pre{white-space:pre-wrap;margin:12px;max-height:14vh;overflow:auto}button{padding:8px}</style>
+<header><strong>DEVELOPER TEST LMS - not Moodle</strong><button id="new">Start new mock attempt</button><button id="fail">Fail next save</button><button id="sample">Submit transport sample</button><span id="status">Waiting for game</span></header>
+<iframe id="game" title="TSS2 simulator"></iframe><pre id="data"></pre>
+<script>
+const key="tss-scorm-review", initial={"cmi.core.student_id":"DEV-REVIEW","cmi.core.student_name":"Developer Review","cmi.core.lesson_mode":"normal","cmi.core.credit":"credit","cmi.core.lesson_status":"not attempted","cmi.suspend_data":"","cmi.interactions._count":"0"};
+let values=JSON.parse(sessionStorage.getItem(key)||"null")||{...initial}, error="0", initialized=false, fail=false;
+function display(message){document.querySelector("#status").textContent=message;document.querySelector("#data").textContent=JSON.stringify(values,null,2);}
+window.API={
+ LMSInitialize(p){if(p!==""||initialized){error="101";return "false";}initialized=true;error="0";display("SCORM initialized");return "true";},
+ LMSGetValue(name){error=initialized?"0":"301";return initialized?(values[name]||""):"";},
+ LMSSetValue(name,value){if(!initialized){error="301";return "false";}values[name]=String(value);const m=name.match(/^cmi.interactions.(\d+).id$/);if(m)values["cmi.interactions._count"]=String(Math.max(Number(values["cmi.interactions._count"]),Number(m[1])+1));error="0";return "true";},
+ LMSCommit(){if(fail){fail=false;error="101";display("Simulated save failure - retry in game");return "false";}sessionStorage.setItem(key,JSON.stringify(values));error="0";display("Saved: "+values["cmi.core.lesson_status"]+"; reported items: "+values["cmi.interactions._count"]);return "true";},
+ LMSFinish(){initialized=false;error="0";display("SCORM session finished");return "true";},LMSGetLastError(){return error;}
+};
+document.querySelector("#new").onclick=()=>{initialized=false;sessionStorage.removeItem(key);sessionStorage.removeItem("tss-scorm:DEV-REVIEW:/WebGL_SCORM/index.html");location.reload();};
+document.querySelector("#fail").onclick=()=>{fail=true;display("Next commit will fail");};
+document.querySelector("#sample").onclick=()=>{
+ const bridge=document.querySelector("#game").contentWindow.TssScorm;
+ if(!bridge){display("Game bridge is not ready yet");return;}
+ const report={schemaVersion:1,attemptId:"d".repeat(32),scenarioId:"DEVELOPER-TRANSPORT-SAMPLE",applicationVersion:"harness",profileSeed:42,objectives:[1,2,3,4].map(n=>({id:"WP"+n,isComplete:n===1})),items:[{id:"WP1.TransportSample",objectiveId:"WP1",isComplete:true},{id:"WP2.TransportSample",objectiveId:"WP2",isComplete:false}]};
+ const state=bridge.submit(JSON.stringify(report));display("Transport sample: "+state.mode+" - "+state.message);
+};
+document.querySelector("#game").src="WebGL_SCORM/index.html";
+display("Waiting for game");
+</script></html>

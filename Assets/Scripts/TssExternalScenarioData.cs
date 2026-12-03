@@ -30,6 +30,7 @@ public sealed class TssExternalScenarioData
     public ExpectedRackPlacement[] expectedRackPlacements;
     public ExpectedEndpointPlacement[] expectedEndpointPlacements;
     public NetworkScenarioConfig networkScenario;
+    public TssRubricDefinition rubric;
     public TssBinderReferenceContent binderReference;
 }
 
@@ -51,6 +52,7 @@ public sealed class TssExternalCableItem
 public sealed class TssExternalPermanentConnection
 {
     public string connectionId;
+    public string rubricGroup;
     public string cableId;
     public TssCableType cableType;
     public string patchPanelEndpointId;

@@ -95,7 +95,7 @@ public sealed class TssExternalScenarioLoader
         scenario.cableInventory = data.cableInventory.Select(x => new ScenarioCableInventoryItem { cable = catalog.FindCable(x.cableId), quantity = x.quantity }).ToArray();
         scenario.permanentConnections = data.permanentConnections.Select(x => new ScenarioPermanentCableConnection
         {
-            connectionId = x.connectionId, cable = catalog.FindCable(x.cableId), cableType = x.cableType,
+            connectionId = x.connectionId, rubricGroup = x.rubricGroup, cable = catalog.FindCable(x.cableId), cableType = x.cableType,
             patchPanelEndpointId = x.patchPanelEndpointId, wallportEndpointId = x.wallportEndpointId,
             requiresPunchDownTermination = x.requiresPunchDownTermination,
             endpointATerminationModuleId = x.endpointATerminationModuleId, endpointBTerminationModuleId = x.endpointBTerminationModuleId
@@ -114,7 +114,7 @@ public sealed class TssExternalScenarioLoader
         data.cableInventory = (scenario.cableInventory ?? Array.Empty<ScenarioCableInventoryItem>()).Select(x => new TssExternalCableItem { cableId = x?.cable ? x.cable.cableId : null, quantity = x?.quantity ?? 0 }).ToArray();
         data.permanentConnections = (scenario.permanentConnections ?? Array.Empty<ScenarioPermanentCableConnection>()).Select(x => new TssExternalPermanentConnection
         {
-            connectionId = x.connectionId, cableId = x.cable ? x.cable.cableId : null, cableType = x.cableType,
+            connectionId = x.connectionId, rubricGroup = x.rubricGroup, cableId = x.cable ? x.cable.cableId : null, cableType = x.cableType,
             patchPanelEndpointId = x.patchPanelEndpointId, wallportEndpointId = x.wallportEndpointId,
             requiresPunchDownTermination = x.requiresPunchDownTermination,
             endpointATerminationModuleId = x.endpointATerminationModuleId, endpointBTerminationModuleId = x.endpointBTerminationModuleId

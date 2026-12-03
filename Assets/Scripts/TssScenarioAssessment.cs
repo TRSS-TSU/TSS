@@ -161,6 +161,7 @@ public static class TssResultsHandoff
 public sealed class TssResultsSnapshot
 {
     public readonly TssScenarioAssessment Assessment;
+    public readonly TssRubricResult Rubric;
     public readonly string AttemptId;
     public readonly TssScenarioDataSnapshot Scenario;
     public readonly string StudentId;
@@ -178,6 +179,7 @@ public sealed class TssResultsSnapshot
     private TssResultsSnapshot(TssTrainingSession session, TssScenarioAssessment assessment)
     {
         Assessment = assessment;
+        Rubric = session && session.Scenario && session.Scenario.rubric != null ? new TssRubricEvaluator(session).Evaluate() : null;
         AttemptId = Guid.NewGuid().ToString("N");
         Scenario = TssScenarioDataSnapshot.Copy(session ? session.Scenario : null);
         StudentId = session ? session.StudentId ?? string.Empty : string.Empty;

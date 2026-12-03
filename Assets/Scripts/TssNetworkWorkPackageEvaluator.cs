@@ -231,7 +231,7 @@ public sealed class TssNetworkWorkPackageEvaluator
         else result.Pass(id, name + " hardening is complete.");
     }
 
-    private static bool BannerMatches(string actual, string expected)
+    public static bool BannerMatches(string actual, string expected)
     {
         actual = (actual ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n');
         expected = (expected ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n');
@@ -432,7 +432,7 @@ public sealed class TssNetworkWorkPackageEvaluator
                 return endpoint;
         return null;
     }
-    private int VlanFor(NetworkRequiredPort requirement)
+    public int VlanFor(NetworkRequiredPort requirement)
     {
         if (!string.IsNullOrWhiteSpace(requirement.vlanName))
             return _state.Profile.VlanId(requirement.vlanName);

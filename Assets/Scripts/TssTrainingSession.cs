@@ -32,6 +32,9 @@ public sealed class TssTrainingSession : MonoBehaviour
     private int _nextConnectionNumber = 1;
     private float _scenarioStartedAt;
 
+    // Attempt evidence survives removal/rework, and resets with the exercise.
+    public readonly HashSet<string> RubricPlacementAttempts = new(StringComparer.OrdinalIgnoreCase);
+    public readonly List<TssPhysicalConnectionRecord> RubricCableAttempts = new();
     public event Action StateChanged;
     public TssScenarioDefinition Scenario { get; private set; }
     public EquipmentDefinition HeldItem { get; private set; }
@@ -122,6 +125,8 @@ public sealed class TssTrainingSession : MonoBehaviour
         _nextConnectionNumber = 1;
         _remaining.Clear();
         _remainingCables.Clear();
+        RubricPlacementAttempts.Clear();
+        RubricCableAttempts.Clear();
         _installed.Clear();
         _endpointPlacements.Clear();
         _terminationStates.Clear();
@@ -355,6 +360,8 @@ public sealed class TssTrainingSession : MonoBehaviour
         if (!rack.TryInstall(equipment, startingU, out message))
             return false;
 
+        RubricPlacementAttempts.Add("rack:" + rack.RackId);
+        RubricPlacementAttempts.Add("name:" + CleanDeviceName(deviceName));
         _installed.Add(new InstalledEquipmentRecord(rack.RackId, equipment, startingU, equipment.rackUnits, CleanDeviceName(deviceName)));
         InvalidateEffectivePhysicalPathsCache();
         HeldItem = null;
@@ -424,6 +431,8 @@ public sealed class TssTrainingSession : MonoBehaviour
         var equipment = HeldItem;
         var placementId = station.NextPlacementId(equipment);
         record = new EndpointPlacementRecord(placementId, station.StationId, equipment, CleanDeviceName(deviceName));
+        RubricPlacementAttempts.Add("category:" + equipment.category);
+        RubricPlacementAttempts.Add("name:" + record.DeviceName);
         _endpointPlacements.Add(record);
         HeldItem = null;
         ClearCarryVisual();
@@ -642,6 +651,7 @@ public sealed class TssTrainingSession : MonoBehaviour
             _selectedCableEndpoint.EndpointId,
             endpoint.EndpointId,
             visual ? visual.gameObject : null);
+        RubricCableAttempts.Add(record);
         _physicalConnections.Add(record);
         InvalidateEffectivePhysicalPathsCache();
         HeldCable = null;

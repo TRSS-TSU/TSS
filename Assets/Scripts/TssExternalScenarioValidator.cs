@@ -172,6 +172,7 @@ public static class TssExternalScenarioValidator
         }
         ValidateNetwork(data.networkScenario, owners, names, available, errors);
         ValidateBinder(data.binderReference, errors);
+        if (data.rubric != null) errors.AddRange(data.rubric.Validate());
         return errors;
     }
 

@@ -24,6 +24,7 @@ public sealed class TssScenarioDefinition : ScriptableObject
     public ExpectedRackPlacement[] expectedRackPlacements;
     public ExpectedEndpointPlacement[] expectedEndpointPlacements;
     public NetworkScenarioConfig networkScenario;
+    public TssRubricDefinition rubric;
     public TssBinderReferenceContent binderReference;
 }
 
@@ -112,12 +113,14 @@ public sealed class ScenarioCableTypeRequirement
     public string endpointBId;
     public TssCableType requiredCableType = TssCableType.StraightThrough;
     public string crossoverGroupId;
+    public string rubricGroup;
 }
 
 [Serializable]
 public sealed class ScenarioPermanentCableConnection
 {
     public string connectionId;
+    public string rubricGroup;
     public TssCableDefinition cable;
     public TssCableType cableType = TssCableType.StraightThrough;
     public string patchPanelEndpointId;

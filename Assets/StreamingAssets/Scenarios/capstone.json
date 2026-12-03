@@ -70,110 +70,128 @@
       "endpointAId": "Rack:Rack01:U35:Fa01",
       "endpointBId": "PatchPanel:Rack01:Port48",
       "requiredCableType": 1,
-      "crossoverGroupId": "InterCloset"
+      "crossoverGroupId": "InterCloset",
+      "rubricGroup": "InterCloset"
     },
     {
       "requirementId": "InterClosetRack02",
       "endpointAId": "Rack:Rack02:U35:Fa01",
       "endpointBId": "PatchPanel:Rack02:Port48",
       "requiredCableType": 0,
-      "crossoverGroupId": "InterCloset"
+      "crossoverGroupId": "InterCloset",
+      "rubricGroup": "InterCloset"
     },
     {
       "requirementId": "DemarcWan",
       "endpointAId": "Rack:Rack01:U30:Fa01",
       "endpointBId": "PatchPanel:Rack01:Port18",
-      "requiredCableType": 0
+      "requiredCableType": 0,
+      "rubricGroup": "floor-1"
     },
     {
       "requirementId": "RouterLanUplink",
       "endpointAId": "Rack:Rack01:U30:Fa00",
       "endpointBId": "Rack:Rack01:U35:Fa06",
-      "requiredCableType": 0
+      "requiredCableType": 0,
+      "rubricGroup": "floor-1"
     },
     {
       "requirementId": "IT1ToAN1",
       "endpointAId": "IT1",
       "endpointBId": "Rack:Rack01:U35:Fa02",
-      "requiredCableType": 0
+      "requiredCableType": 0,
+      "rubricGroup": "floor-1"
     },
     {
       "requirementId": "IT2ToAN1",
       "endpointAId": "IT2",
       "endpointBId": "Rack:Rack01:U35:Fa05",
-      "requiredCableType": 0
+      "requiredCableType": 0,
+      "rubricGroup": "floor-1"
     },
     {
       "requirementId": "Reception1ToWallport",
       "endpointAId": "Reception1",
       "endpointBId": "WallPort:Reception:Port01",
-      "requiredCableType": 0
+      "requiredCableType": 0,
+      "rubricGroup": "floor-1"
     },
     {
       "requirementId": "Reception1PatchCord",
       "endpointAId": "PatchPanel:Rack01:Port01",
       "endpointBId": "Rack:Rack01:U35:Fa03",
-      "requiredCableType": 0
+      "requiredCableType": 0,
+      "rubricGroup": "floor-1"
     },
     {
       "requirementId": "Reception2ToWallport",
       "endpointAId": "Reception2",
       "endpointBId": "WallPort:Reception:Port02",
-      "requiredCableType": 0
+      "requiredCableType": 0,
+      "rubricGroup": "floor-1"
     },
     {
       "requirementId": "Reception2PatchCord",
       "endpointAId": "PatchPanel:Rack01:Port02",
       "endpointBId": "Rack:Rack01:U35:Fa04",
-      "requiredCableType": 0
+      "requiredCableType": 0,
+      "rubricGroup": "floor-1"
     },
     {
       "requirementId": "Data1ToWallport",
       "endpointAId": "Data1",
       "endpointBId": "WallPort:Floor02:Office01:Wallport01:Port01",
-      "requiredCableType": 0
+      "requiredCableType": 0,
+      "rubricGroup": "floor-2"
     },
     {
       "requirementId": "Data1PatchCord",
       "endpointAId": "PatchPanel:Rack02:Port01",
       "endpointBId": "Rack:Rack02:U35:Fa02",
-      "requiredCableType": 0
+      "requiredCableType": 0,
+      "rubricGroup": "floor-2"
     },
     {
       "requirementId": "Data2ToWallport",
       "endpointAId": "Data2",
       "endpointBId": "WallPort:Floor02:Office02:Wallport01:Port01",
-      "requiredCableType": 0
+      "requiredCableType": 0,
+      "rubricGroup": "floor-2"
     },
     {
       "requirementId": "Data2PatchCord",
       "endpointAId": "PatchPanel:Rack02:Port05",
       "endpointBId": "Rack:Rack02:U35:Fa03",
-      "requiredCableType": 0
+      "requiredCableType": 0,
+      "rubricGroup": "floor-2"
     },
     {
       "requirementId": "Data3ToWallport",
       "endpointAId": "Data3",
       "endpointBId": "WallPort:Floor02:Office02:Wallport01:Port02",
-      "requiredCableType": 0
+      "requiredCableType": 0,
+      "rubricGroup": "floor-2"
     },
     {
       "requirementId": "Data3PatchCord",
       "endpointAId": "PatchPanel:Rack02:Port06",
       "endpointBId": "Rack:Rack02:U35:Fa04",
-      "requiredCableType": 0
+      "requiredCableType": 0,
+      "rubricGroup": "floor-2"
     },
     {
       "requirementId": "AP1ToWallport",
       "endpointAId": "AP-1",
       "endpointBId": "WallPort:Reception:Port03",
-      "requiredCableType": 0
+      "requiredCableType": 0,
+      "rubricGroup": "floor-1"
     },
     {
       "requirementId": "AP1PatchCord",
       "endpointAId": "PatchPanel:Rack01:Port03",
       "endpointBId": "Rack:Rack01:U35:Fa07",
-      "requiredCableType": 0
+      "requiredCableType": 0,
+      "rubricGroup": "floor-1"
     }
   ],
   "permanentConnections": [
@@ -185,7 +203,8 @@
       "wallportEndpointId": "WallPort:Reception:Port01",
       "requiresPunchDownTermination": true,
       "endpointATerminationModuleId": "Infrastructure001:A",
-      "endpointBTerminationModuleId": "Infrastructure001:B"
+      "endpointBTerminationModuleId": "Infrastructure001:B",
+      "rubricGroup": "floor-1"
     },
     {
       "connectionId": "Infrastructure002",
@@ -195,7 +214,8 @@
       "wallportEndpointId": "WallPort:Reception:Port02",
       "requiresPunchDownTermination": true,
       "endpointATerminationModuleId": "Infrastructure002:A",
-      "endpointBTerminationModuleId": "Infrastructure002:B"
+      "endpointBTerminationModuleId": "Infrastructure002:B",
+      "rubricGroup": "floor-1"
     },
     {
       "connectionId": "Infrastructure003",
@@ -205,7 +225,8 @@
       "wallportEndpointId": "WallPort:Reception:Port03",
       "requiresPunchDownTermination": true,
       "endpointATerminationModuleId": "Infrastructure003:A",
-      "endpointBTerminationModuleId": "Infrastructure003:B"
+      "endpointBTerminationModuleId": "Infrastructure003:B",
+      "rubricGroup": "floor-1"
     },
     {
       "connectionId": "Infrastructure004",
@@ -225,7 +246,8 @@
       "wallportEndpointId": "WallPort:Floor02:Office01:Wallport01:Port01",
       "requiresPunchDownTermination": true,
       "endpointATerminationModuleId": "Infrastructure005:A",
-      "endpointBTerminationModuleId": "Infrastructure005:B"
+      "endpointBTerminationModuleId": "Infrastructure005:B",
+      "rubricGroup": "floor-2"
     },
     {
       "connectionId": "Infrastructure006",
@@ -265,7 +287,8 @@
       "wallportEndpointId": "WallPort:Floor02:Office02:Wallport01:Port01",
       "requiresPunchDownTermination": true,
       "endpointATerminationModuleId": "Infrastructure009:A",
-      "endpointBTerminationModuleId": "Infrastructure009:B"
+      "endpointBTerminationModuleId": "Infrastructure009:B",
+      "rubricGroup": "floor-2"
     },
     {
       "connectionId": "Infrastructure010",
@@ -275,7 +298,8 @@
       "wallportEndpointId": "WallPort:Floor02:Office02:Wallport01:Port02",
       "requiresPunchDownTermination": true,
       "endpointATerminationModuleId": "Infrastructure010:A",
-      "endpointBTerminationModuleId": "Infrastructure010:B"
+      "endpointBTerminationModuleId": "Infrastructure010:B",
+      "rubricGroup": "floor-2"
     },
     {
       "connectionId": "Infrastructure011",
@@ -305,7 +329,8 @@
       "wallportEndpointId": "PatchPanel:Rack02:Port48",
       "requiresPunchDownTermination": true,
       "endpointATerminationModuleId": "Infrastructure013:A",
-      "endpointBTerminationModuleId": "Infrastructure013:B"
+      "endpointBTerminationModuleId": "Infrastructure013:B",
+      "rubricGroup": "InterCloset"
     },
     {
       "connectionId": "Infrastructure014",
@@ -599,13 +624,41 @@
     }
   ],
   "expectedEffectivePaths": [
-    { "requirementId": "InterCloset", "endpointAId": "Rack:Rack01:U35:Fa01", "endpointBId": "Rack:Rack02:U35:Fa01" },
-    { "requirementId": "Reception1", "endpointAId": "Reception1", "endpointBId": "Rack:Rack01:U35:Fa03" },
-    { "requirementId": "Reception2", "endpointAId": "Reception2", "endpointBId": "Rack:Rack01:U35:Fa04" },
-    { "requirementId": "Data1", "endpointAId": "Data1", "endpointBId": "Rack:Rack02:U35:Fa02" },
-    { "requirementId": "Data2", "endpointAId": "Data2", "endpointBId": "Rack:Rack02:U35:Fa03" },
-    { "requirementId": "Data3", "endpointAId": "Data3", "endpointBId": "Rack:Rack02:U35:Fa04" },
-    { "requirementId": "AccessPoint", "endpointAId": "AP-1", "endpointBId": "Rack:Rack01:U35:Fa07" }
+    {
+      "requirementId": "InterCloset",
+      "endpointAId": "Rack:Rack01:U35:Fa01",
+      "endpointBId": "Rack:Rack02:U35:Fa01"
+    },
+    {
+      "requirementId": "Reception1",
+      "endpointAId": "Reception1",
+      "endpointBId": "Rack:Rack01:U35:Fa03"
+    },
+    {
+      "requirementId": "Reception2",
+      "endpointAId": "Reception2",
+      "endpointBId": "Rack:Rack01:U35:Fa04"
+    },
+    {
+      "requirementId": "Data1",
+      "endpointAId": "Data1",
+      "endpointBId": "Rack:Rack02:U35:Fa02"
+    },
+    {
+      "requirementId": "Data2",
+      "endpointAId": "Data2",
+      "endpointBId": "Rack:Rack02:U35:Fa03"
+    },
+    {
+      "requirementId": "Data3",
+      "endpointAId": "Data3",
+      "endpointBId": "Rack:Rack02:U35:Fa04"
+    },
+    {
+      "requirementId": "AccessPoint",
+      "endpointAId": "AP-1",
+      "endpointBId": "Rack:Rack01:U35:Fa07"
+    }
   ],
   "cableSchedule": [
     {
@@ -835,7 +888,9 @@
       "highestU": 38,
       "firstInstallableU": 3,
       "lastInstallableU": 38,
-      "reservedUPositions": [40]
+      "reservedUPositions": [
+        40
+      ]
     },
     {
       "rackId": "Rack02",
@@ -843,7 +898,9 @@
       "highestU": 38,
       "firstInstallableU": 3,
       "lastInstallableU": 38,
-      "reservedUPositions": [40]
+      "reservedUPositions": [
+        40
+      ]
     }
   ],
   "expectedRackPlacements": [
@@ -977,7 +1034,9 @@
     "dataVlanName": "Data",
     "nativeVlanName": "Native",
     "deadVlanName": "Dead_Vlan",
-    "dhcpNetworkNames": ["Reception"],
+    "dhcpNetworkNames": [
+      "Reception"
+    ],
     "vlanMinimum": 10,
     "vlanMaximum": 390,
     "endpointAliases": [
@@ -1060,26 +1119,38 @@
       {
         "deviceRole": "AN-1",
         "interfaceName": "Fa0/1",
-      "peerDeviceRole": "AN-2",
-      "peerInterfaceName": "Fa0/1",
+        "peerDeviceRole": "AN-2",
+        "peerInterfaceName": "Fa0/1",
         "nativeVlanName": "Native",
-        "allowedVlanNames": ["Management", "Reception", "Data"]
+        "allowedVlanNames": [
+          "Management",
+          "Reception",
+          "Data"
+        ]
       },
       {
         "deviceRole": "AN-1",
         "interfaceName": "Fa0/6",
-      "peerDeviceRole": "CN-1",
-      "peerInterfaceName": "Fa0/0",
+        "peerDeviceRole": "CN-1",
+        "peerInterfaceName": "Fa0/0",
         "nativeVlanName": "Native",
-        "allowedVlanNames": ["Management", "Reception", "Data"]
+        "allowedVlanNames": [
+          "Management",
+          "Reception",
+          "Data"
+        ]
       },
       {
         "deviceRole": "AN-2",
         "interfaceName": "Fa0/1",
-      "peerDeviceRole": "AN-1",
-      "peerInterfaceName": "Fa0/1",
+        "peerDeviceRole": "AN-1",
+        "peerInterfaceName": "Fa0/1",
         "nativeVlanName": "Native",
-        "allowedVlanNames": ["Management", "Reception", "Data"]
+        "allowedVlanNames": [
+          "Management",
+          "Reception",
+          "Data"
+        ]
       }
     ],
     "unusedPortRequirements": [
@@ -1125,7 +1196,10 @@
     "accessPointSwitchPort": "Fa0/7",
     "testLaptopRole": "TestLaptop",
     "routeEvidenceCommand": "show ip route",
-    "testLaptopDiagnosticEvidenceIds": ["ipconfig", "TestLaptop-provider"],
+    "testLaptopDiagnosticEvidenceIds": [
+      "ipconfig",
+      "TestLaptop-provider"
+    ],
     "redWolfEvidenceId": "redwolf",
     "requirePasswordEncryption": true,
     "requireDomainLookupDisabled": true,
@@ -1159,17 +1233,23 @@
           {
             "id": "placement",
             "heading": "Place all required rack and endpoint equipment",
-            "conditionIdPrefixes": ["WP1.Placement."]
+            "conditionIdPrefixes": [
+              "WP1.Placement."
+            ]
           },
           {
             "id": "player-cable-runs",
             "heading": "Install all required player cable runs, including endpoint-to-wallport connections",
-            "conditionIdPrefixes": ["WP1.CableRuns."]
+            "conditionIdPrefixes": [
+              "WP1.CableRuns."
+            ]
           },
           {
             "id": "terminations",
             "heading": "Terminate all required patch-panel and wallport modules",
-            "conditionIdPrefixes": ["WP1.Terminations."]
+            "conditionIdPrefixes": [
+              "WP1.Terminations."
+            ]
           }
         ]
       },
@@ -1189,22 +1269,31 @@
           {
             "id": "vlan-databases",
             "heading": "Build the required VLAN databases",
-            "conditionIdPrefixes": ["WP2.AN-1.Vlans", "WP2.AN-2.Vlans"]
+            "conditionIdPrefixes": [
+              "WP2.AN-1.Vlans",
+              "WP2.AN-2.Vlans"
+            ]
           },
           {
             "id": "access-ports",
             "heading": "Configure the required access ports",
-            "conditionIdPrefixes": ["WP2.Access:"]
+            "conditionIdPrefixes": [
+              "WP2.Access:"
+            ]
           },
           {
             "id": "trunks",
             "heading": "Configure the required switch trunks",
-            "conditionIdPrefixes": ["WP2.Trunk:"]
+            "conditionIdPrefixes": [
+              "WP2.Trunk:"
+            ]
           },
           {
             "id": "unused-ports",
             "heading": "Park unused ports in the Dead VLAN and shut them down",
-            "conditionIdPrefixes": ["WP2.UnusedPorts:"]
+            "conditionIdPrefixes": [
+              "WP2.UnusedPorts:"
+            ]
           }
         ]
       },
@@ -1214,22 +1303,31 @@
           {
             "id": "hardening",
             "heading": "Harden CN-1",
-            "conditionIdPrefixes": ["WP3.Hardening"]
+            "conditionIdPrefixes": [
+              "WP3.Hardening"
+            ]
           },
           {
             "id": "inter-vlan-gateways",
             "heading": "Configure the scenario's inter-VLAN gateways",
-            "conditionIdPrefixes": ["WP3.ParentInterface", "WP3.Subinterfaces"]
+            "conditionIdPrefixes": [
+              "WP3.ParentInterface",
+              "WP3.Subinterfaces"
+            ]
           },
           {
             "id": "wan",
             "heading": "Configure the provider WAN interface",
-            "conditionIdPrefixes": ["WP3.Wan"]
+            "conditionIdPrefixes": [
+              "WP3.Wan"
+            ]
           },
           {
             "id": "default-route",
             "heading": "Point the default route at the provider",
-            "conditionIdPrefixes": ["WP3.DefaultRoute"]
+            "conditionIdPrefixes": [
+              "WP3.DefaultRoute"
+            ]
           }
         ]
       },
@@ -1239,37 +1337,53 @@
           {
             "id": "ap-uplink",
             "heading": "Connect AP-1 through an available Reception wallport path",
-            "conditionIdPrefixes": ["WP4.APUplink"]
+            "conditionIdPrefixes": [
+              "WP4.APUplink"
+            ]
           },
           {
             "id": "switchport",
             "heading": "Place the AP switchport in the Reception VLAN",
-            "conditionIdPrefixes": ["WP4.SwitchPort"]
+            "conditionIdPrefixes": [
+              "WP4.SwitchPort"
+            ]
           },
           {
             "id": "ap-config",
             "heading": "Configure the AP management address and guest wireless settings",
-            "conditionIdPrefixes": ["WP4.APManagementAddress", "WP4.APConfig"]
+            "conditionIdPrefixes": [
+              "WP4.APManagementAddress",
+              "WP4.APConfig"
+            ]
           },
           {
             "id": "ap-security",
             "heading": "Change the AP administrator password and disable WPS",
-            "conditionIdPrefixes": ["WP4.APAdminPassword", "WP4.APWpsDisabled"]
+            "conditionIdPrefixes": [
+              "WP4.APAdminPassword",
+              "WP4.APWpsDisabled"
+            ]
           },
           {
             "id": "laptop-association",
             "heading": "Associate TestLaptop over Wi-Fi",
-            "conditionIdPrefixes": ["WP4.LaptopAssociation"]
+            "conditionIdPrefixes": [
+              "WP4.LaptopAssociation"
+            ]
           },
           {
             "id": "dhcp",
             "heading": "Obtain the TestLaptop DHCP lease",
-            "conditionIdPrefixes": ["WP4.Dhcp"]
+            "conditionIdPrefixes": [
+              "WP4.Dhcp"
+            ]
           },
           {
             "id": "redwolf",
             "heading": "Load the RedWolf page",
-            "conditionIdPrefixes": ["WP4.RedWolf"]
+            "conditionIdPrefixes": [
+              "WP4.RedWolf"
+            ]
           }
         ]
       }
@@ -1406,5 +1520,181 @@
         }
       ]
     }
+  },
+  "rubric": {
+    "id": "block4-capstone",
+    "version": "1.0",
+    "passingScore": 70,
+    "tasks": [
+      {
+        "id": "1.1",
+        "title": "Rack first-floor equipment",
+        "workPackage": 1,
+        "points": 4,
+        "critical": false,
+        "kind": "rack-placement",
+        "scope": "Rack01"
+      },
+      {
+        "id": "1.2",
+        "title": "Rack second-floor equipment",
+        "workPackage": 1,
+        "points": 3,
+        "critical": false,
+        "kind": "rack-placement",
+        "scope": "Rack02"
+      },
+      {
+        "id": "1.3",
+        "title": "Place end-user PCs and printers",
+        "workPackage": 1,
+        "points": 3,
+        "critical": false,
+        "kind": "endpoint-placement",
+        "scope": "",
+        "categories": [
+          6,
+          7
+        ]
+      },
+      {
+        "id": "1.4",
+        "title": "Establish the inter-floor link",
+        "workPackage": 1,
+        "points": 5,
+        "critical": true,
+        "kind": "interconnect",
+        "scope": "InterCloset"
+      },
+      {
+        "id": "1.5",
+        "title": "Complete first-floor cabling and terminations",
+        "workPackage": 1,
+        "points": 5,
+        "critical": false,
+        "kind": "cabling",
+        "scope": "floor-1"
+      },
+      {
+        "id": "1.6",
+        "title": "Complete second-floor cabling and terminations",
+        "workPackage": 1,
+        "points": 5,
+        "critical": false,
+        "kind": "cabling",
+        "scope": "floor-2"
+      },
+      {
+        "id": "2.1",
+        "title": "Harden all scenario switches",
+        "workPackage": 2,
+        "points": 5,
+        "critical": false,
+        "kind": "hardening-switches",
+        "scope": ""
+      },
+      {
+        "id": "2.2",
+        "title": "Create and name required switch VLANs",
+        "workPackage": 2,
+        "points": 6,
+        "critical": false,
+        "kind": "vlans",
+        "scope": ""
+      },
+      {
+        "id": "2.3",
+        "title": "Configure inter-switch trunks",
+        "workPackage": 2,
+        "points": 8,
+        "critical": true,
+        "kind": "trunks",
+        "scope": ""
+      },
+      {
+        "id": "2.4",
+        "title": "Assign first-floor access VLANs",
+        "workPackage": 2,
+        "points": 6,
+        "critical": false,
+        "kind": "access-ports",
+        "scope": "AN-1"
+      },
+      {
+        "id": "2.5",
+        "title": "Assign second-floor access VLANs",
+        "workPackage": 2,
+        "points": 5,
+        "critical": false,
+        "kind": "access-ports",
+        "scope": "AN-2"
+      },
+      {
+        "id": "3.1",
+        "title": "Harden the scenario router",
+        "workPackage": 3,
+        "points": 4,
+        "critical": false,
+        "kind": "hardening-router",
+        "scope": ""
+      },
+      {
+        "id": "3.2",
+        "title": "Configure router parent and subinterfaces",
+        "workPackage": 3,
+        "points": 10,
+        "critical": true,
+        "kind": "subinterfaces",
+        "scope": ""
+      },
+      {
+        "id": "3.3",
+        "title": "Configure the customer WAN address and mask",
+        "workPackage": 3,
+        "points": 6,
+        "critical": false,
+        "kind": "wan",
+        "scope": ""
+      },
+      {
+        "id": "3.4",
+        "title": "Configure the provider default route",
+        "workPackage": 3,
+        "points": 10,
+        "critical": true,
+        "kind": "default-route",
+        "scope": ""
+      },
+      {
+        "id": "4.1",
+        "title": "Place the access point at its scenario station",
+        "workPackage": 4,
+        "points": 2,
+        "critical": false,
+        "kind": "endpoint-placement",
+        "scope": "",
+        "categories": [
+          8
+        ]
+      },
+      {
+        "id": "4.2",
+        "title": "Configure assigned wireless settings",
+        "workPackage": 4,
+        "points": 8,
+        "critical": false,
+        "kind": "wireless",
+        "scope": ""
+      },
+      {
+        "id": "4.3",
+        "title": "Disable WPS and change administrator password",
+        "workPackage": 4,
+        "points": 5,
+        "critical": false,
+        "kind": "wireless-security",
+        "scope": ""
+      }
+    ]
   }
 }

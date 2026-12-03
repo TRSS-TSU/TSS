@@ -1,0 +1,79 @@
+TSS2 SCORM 1.2 / LOCAL WEBGL REVIEW
+
+BUILD
+Unity menu: TSS > Build > Build WebGL and SCORM 1.2
+Requires WebGL target, saved scenes, and the TssLmsResponsive template.
+Outputs:
+  Builds/TSS2_SCORM_12.zip      Upload to Moodle without extracting.
+  Builds/WebGL_SCORM/          Same game, unpacked for local HTTP hosting.
+  Builds/ScormReview.html      Developer mock LMS, separate from the SCO ZIP.
+  Builds/ScormBuildStatus.txt  Build success/failure status.
+The build uses uncompressed WebGL output and restores the compression setting.
+The existing Builds/WebGL_LAN delivery is preserved.
+
+LOCAL TESTING
+From C:\Unity\TSS2\Builds run:
+  py -3 -m http.server 8002 --bind 127.0.0.1
+Open http://localhost:8002/WebGL_SCORM/index.html for normal local play.
+Results show Local testing - LMS reporting unavailable. Submit is disabled;
+exercise evaluation and developer testing still work. Stop with Ctrl+C.
+For LAN sharing, use a server/interface reachable by the developer computers
+and follow the host owner's network access configuration.
+
+MOCK LMS
+On the same server open http://localhost:8002/ScormReview.html.
+Launch an exercise, end it, and click Submit to LMS on Results. The parent
+page displays reported fields. Fail next save exercises the retry path;
+Start new mock attempt resets the mock. Data stays in browser sessionStorage.
+This is a developer harness, not Moodle interoperability certification.
+
+MOODLE CUSTOMER REVIEW
+Upload the ZIP as a SCORM activity. It contains one SCO for the whole game.
+Use normal mode to submit; browse/review and no-credit launches are read-only.
+Until the rubric is mapped, use completion-based reporting (Learning Objects)
+and disable Force completed. No numeric score or mastery score is sent.
+Launch an exercise, end it, review Results, and click Submit to LMS.
+Verify completed status, four objective statuses, interaction IDs/results,
+and session time in Moodle's reports/debug trace. Confirm persistence after
+closing and reopening the activity, and test a second Moodle attempt.
+Check the customer iframe/window dimensions, controls, and scenario loading.
+Confirm attempt/grading/mastery/activity-completion settings with the LMS admin.
+
+WHAT IS REPORTED
+Submission completion is separate from evaluation success. A submitted exercise
+is marked completed even when requirements failed. Objective and interaction
+outcomes reflect the current Boolean evaluator, not an approved grading rubric.
+Repeated condition IDs aggregate with all matching checks required to pass.
+Reports contain outcome IDs/statuses, not full device configs or passwords.
+Moodle identity is read separately; manually entered exercise ID and seeded
+scenario assignments remain unchanged. No points or pass threshold are invented.
+
+RETRIES AND LIMITS
+One frozen exercise may be submitted per Moodle attempt. Launch a new attempt
+through Moodle to submit another exercise. Scene changes preserve the LMS session.
+Retries reuse the frozen report and original interaction indexes. Pending reports
+can retry after reload if browser sessionStorage is available; Results identifies
+that an earlier report will be sent. Another pending attempt is not overwritten.
+If storage is blocked and the page closes, contact the instructor or start a new
+Moodle attempt. Full simulation-state resume is not implemented.
+Checkpoints save session time about once per minute and when the page is hidden.
+Page close attempts LMSFinish, but browser close cannot guarantee network delivery.
+Explicit Submit is the primary result save. Submitted means LMSCommit acknowledged
+the save; actual persistence still requires target-Moodle acceptance testing.
+
+CHECKS
+  node Tools/Tests/scorm.test.cjs
+Unity Edit Mode fixture: TssScormTests
+Play Mode: end a local exercise; verify Results/footer and disabled Submit.
+  py -3 Tools/Tests/verify_scorm_package.py Builds/TSS2_SCORM_12.zip
+
+REMAINING
+Map the supplied rubric to fixed items, points, partial credit, penalties,
+critical failures, pass threshold, and rubric version; then report that score.
+Current condition counts are not a grading denominator. External SQL/.NET
+reporting is separate work. This package is not yet tested on the customer LMS.
+
+ROLLBACK
+Use the previous local build for immediate developer testing. Remove optional
+SCORM results/bridge calls and the template script include before rebuilding
+without integration. No scene or prefab bindings were rewired.

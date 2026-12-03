@@ -478,6 +478,11 @@ public sealed class TssNetworkSessionState
             error = reachability.Diagnostic;
             return false;
         }
+        AccessPoint.SettingsAttempted = true;
+        AccessPoint.SubmittedSsid = (ssid ?? string.Empty).Trim();
+        AccessPoint.SubmittedPassphrase = (passphrase ?? string.Empty).Trim();
+        AccessPoint.SubmittedChannel = (channel ?? string.Empty).Trim();
+        AccessPoint.SubmittedAdminPassword = (adminPassword ?? string.Empty).Trim();
         var configuredAddress = string.Equals((managementAddress ?? string.Empty).Trim(), Profile.ApManagementAddress, StringComparison.Ordinal);
         var configuredWireless = string.Equals((ssid ?? string.Empty).Trim(), Profile.Ssid, StringComparison.Ordinal)
             && string.Equals((passphrase ?? string.Empty).Trim(), Profile.WifiPassphrase, StringComparison.Ordinal)
@@ -630,6 +635,11 @@ public sealed class TssNetworkSessionSnapshot
         foreach (var device in state.Devices) Devices[device.Key] = device.Clone();
         foreach (var endpoint in state.Endpoints) Endpoints[endpoint.Key] = endpoint.Clone();
         foreach (var item in state.Evidence) Evidence.Add(item);
+        AccessPoint.SettingsAttempted = state.AccessPoint.SettingsAttempted;
+        AccessPoint.SubmittedSsid = state.AccessPoint.SubmittedSsid;
+        AccessPoint.SubmittedPassphrase = state.AccessPoint.SubmittedPassphrase;
+        AccessPoint.SubmittedChannel = state.AccessPoint.SubmittedChannel;
+        AccessPoint.SubmittedAdminPassword = state.AccessPoint.SubmittedAdminPassword;
         AccessPoint.UplinkConnected = state.AccessPoint.UplinkConnected;
         AccessPoint.Configured = state.AccessPoint.Configured;
         AccessPoint.ManagementAddress = state.AccessPoint.ManagementAddress;
@@ -681,6 +691,7 @@ public sealed class NetworkDeviceState
     public readonly Dictionary<int, NetworkInterfaceState> Svis = new();
     public readonly List<NetworkRouteState> Routes = new();
     public readonly HashSet<string> Evidence = new(StringComparer.OrdinalIgnoreCase);
+    public readonly HashSet<string> ConfigurationEdits = new(StringComparer.OrdinalIgnoreCase);
     public NetworkDeviceState StartupSnapshot;
     public TssNetworkCliMode Mode;
     public bool AwaitingConsolePassword;
@@ -747,6 +758,7 @@ public sealed class NetworkDeviceState
         foreach (var pair in Svis) copy.Svis[pair.Key] = pair.Value.Clone();
         foreach (var route in Routes) copy.Routes.Add(new NetworkRouteState { Network = route.Network, Mask = route.Mask, NextHop = route.NextHop });
         foreach (var item in Evidence) copy.Evidence.Add(item);
+        copy.ConfigurationEdits.UnionWith(ConfigurationEdits);
         copy.StartupSnapshot = includeStartup ? StartupSnapshot?.Clone(false) : null;
         return copy;
     }
@@ -777,6 +789,8 @@ public sealed class NetworkRouteState { public string Network; public string Mas
 
 public sealed class TssWirelessAccessPointState
 {
+    public bool SettingsAttempted;
+    public string SubmittedSsid, SubmittedPassphrase, SubmittedChannel, SubmittedAdminPassword;
     public bool UplinkConnected;
     public bool Configured;
     public string ManagementAddress;

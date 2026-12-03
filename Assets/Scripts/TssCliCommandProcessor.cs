@@ -19,6 +19,7 @@ public sealed class TssCliCommandProcessor
     private readonly string _key;
     private readonly EquipmentCategory _category;
     private readonly string _displayName;
+    private string _executingCommand;
 
     public TssCliCommandProcessor(TssTrainingSession session, string key, EquipmentCategory category, string displayName)
     { _session = session; _network = session ? session.NetworkState : null; _key = key; _category = category; _displayName = displayName; }
@@ -70,6 +71,7 @@ public sealed class TssCliCommandProcessor
             return Result(device, "% Access denied.\nPassword: ", false, false);
         }
         var lower = command.ToLowerInvariant();
+        _executingCommand = lower;
         if (device.Mode == TssNetworkCliMode.GlobalConfig && lower == "line vty 0 ?")
             return Result(device, "  <0-15>  First line number; 16 VTY lines exist (0 through 15).\n", false, true);
         if (lower == "?" || lower == "help" || lower.EndsWith("?")) return Result(device, Help(device.Mode, device.Category), false, true);
@@ -383,7 +385,22 @@ public sealed class TssCliCommandProcessor
         _session.NotifyNetworkStateChanged();
     }
     private TssCliResult Exit(NetworkDeviceState d) { d.Mode = d.Mode switch { TssNetworkCliMode.InterfaceConfig or TssNetworkCliMode.InterfaceRangeConfig or TssNetworkCliMode.SubinterfaceConfig or TssNetworkCliMode.LineConfig or TssNetworkCliMode.VlanConfig => TssNetworkCliMode.GlobalConfig, TssNetworkCliMode.GlobalConfig => TssNetworkCliMode.PrivilegedExec, TssNetworkCliMode.PrivilegedExec => TssNetworkCliMode.UserExec, _ => TssNetworkCliMode.UserExec }; return Result(d, string.Empty, false, true); }
-    private TssCliResult Changed(NetworkDeviceState d, string text) { _session.NotifyNetworkStateChanged(); return Result(d, text, true, true); }
+    private TssCliResult Changed(NetworkDeviceState d, string text)
+    {
+        var command = (_executingCommand ?? string.Empty).Trim();
+        if (command.StartsWith("no ")) command = command.Substring(3);
+        var property = command.Split(' ')[0];
+        if (property is "hostname" or "enable" or "username" or "service" or "ser" or "banner" || command.Contains("domain-lookup"))
+            d.ConfigurationEdits.Add("hardening");
+        if (d.Mode == TssNetworkCliMode.LineConfig) d.ConfigurationEdits.Add("hardening");
+        if (d.Mode == TssNetworkCliMode.VlanConfig) d.ConfigurationEdits.Add("vlan:" + d.SelectedVlan);
+        foreach (var name in d.SelectedInterfaces)
+            if (d.Mode is TssNetworkCliMode.InterfaceConfig or TssNetworkCliMode.InterfaceRangeConfig or TssNetworkCliMode.SubinterfaceConfig)
+                d.ConfigurationEdits.Add("interface:" + name);
+        if (command.StartsWith("ip route ")) d.ConfigurationEdits.Add("routing");
+        _session.NotifyNetworkStateChanged();
+        return Result(d, text, true, true);
+    }
     private static TssCliResult Result(NetworkDeviceState d, string text, bool changed, bool accepted) => new(text, d.Mode, changed, accepted);
     private static TssCliResult Invalid(NetworkDeviceState d) => Result(d, "% Invalid input detected at '^' marker.\n", false, false);
     private static TssCliResult Incomplete(NetworkDeviceState d, string syntax) => Result(d, "% Incomplete command. Syntax: " + syntax + "\n", false, false);
