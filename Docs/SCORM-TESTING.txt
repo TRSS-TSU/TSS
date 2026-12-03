@@ -25,28 +25,52 @@ On the same server open http://localhost:8002/ScormReview.html.
 Launch an exercise, end it, and click Submit to LMS on Results. The parent
 page displays reported fields. Fail next save exercises the retry path;
 Start new mock attempt resets the mock. Data stays in browser sessionStorage.
-This is a developer harness, not Moodle interoperability certification.
+Submit transport sample checks the legacy completion-only format. Load graded
+report accepts an exported Unity report JSON for scored transport checks; this
+is test data submission, separate from the in-game Submit button. Start a new
+mock attempt between sample submissions. This harness is not Moodle
+interoperability certification.
 
 MOODLE CUSTOMER REVIEW
 Upload the ZIP as a SCORM activity. It contains one SCO for the whole game.
 Use normal mode to submit; browse/review and no-credit launches are read-only.
-Until the rubric is mapped, use completion-based reporting (Learning Objects)
-and disable Force completed. No numeric score or mastery score is sent.
+For the graded Capstone, use a numeric grading method such as Highest grade,
+maximum grade 100, and disable Force completed. The game reports passed/failed
+using both points and critical steps. Do not configure a mastery-score override
+that replaces this status using the numeric score alone. No manifest mastery
+score is emitted. Set successful activity completion to require Passed status,
+not only a numeric grade, so critical failures remain authoritative. Confirm
+these settings on the target Moodle installation. Moodle settings reference:
+https://docs.moodle.org/404/en/SCORM_settings
 Launch an exercise, end it, review Results, and click Submit to LMS.
-Verify completed status, four objective statuses, interaction IDs/results,
+Verify score, passed/failed status, four objective scores, interaction IDs/results,
 and session time in Moodle's reports/debug trace. Confirm persistence after
 closing and reopening the activity, and test a second Moodle attempt.
 Check the customer iframe/window dimensions, controls, and scenario loading.
 Confirm attempt/grading/mastery/activity-completion settings with the LMS admin.
 
 WHAT IS REPORTED
-Submission completion is separate from evaluation success. A submitted exercise
-is marked completed even when requirements failed. Objective and interaction
-outcomes reflect the current Boolean evaluator, not an approved grading rubric.
+Capstone reports use SCORM report schema 2 and rubric block4-capstone version 1.0.
+The scenario data already used schema version 2; these are separate versions.
+There are 18 rubric tasks, totaling 100 points. Work packages total 25/30/30/15.
+Pass requires at least 70 points AND every critical step correct.
+Critical steps 1.4, 2.3, 3.2 and 3.4 require every required subitem correct:
+otherwise that step earns zero and the attempt fails, regardless of total.
+Non-critical steps award equal credit per correct required subitem, rounded
+at the task level to two decimals. Requirements and counts follow the scenario.
+The Results screen preserves the numeric total even on critical failure.
+
+Each task also reports one of four feedback states: not_attempted,
+partially_completed_incorrect, completed_incorrect, or completed_correct.
+Tasks appear as numeric interactions B4.1.1 through B4.4.3, with earned points
+as student_response and possible points as weighting. Original Boolean
+assessment interactions remain available as diagnostics without extra points.
+Overall and work-package scores, rubric version, feedback states and critical
+failures are reported. Scenarios without a rubric remain completion-only.
 Repeated condition IDs aggregate with all matching checks required to pass.
 Reports contain outcome IDs/statuses, not full device configs or passwords.
 Moodle identity is read separately; manually entered exercise ID and seeded
-scenario assignments remain unchanged. No points or pass threshold are invented.
+scenario assignments remain unchanged.
 
 RETRIES AND LIMITS
 One frozen exercise may be submitted per Moodle attempt. Launch a new attempt
@@ -63,15 +87,14 @@ the save; actual persistence still requires target-Moodle acceptance testing.
 
 CHECKS
   node Tools/Tests/scorm.test.cjs
-Unity Edit Mode fixture: TssScormTests
+  node Tools/Tests/scorm.test.cjs --report Temp/ScormRubricReport.json
+The optional report is exported by TssRubricTests.WriteSampleReportForTransportCheck.
+Unity Edit Mode fixtures: TssScormTests and TssRubricTests
 Play Mode: end a local exercise; verify Results/footer and disabled Submit.
   py -3 Tools/Tests/verify_scorm_package.py Builds/TSS2_SCORM_12.zip
 
 REMAINING
-Map the supplied rubric to fixed items, points, partial credit, penalties,
-critical failures, pass threshold, and rubric version; then report that score.
-Current condition counts are not a grading denominator. External SQL/.NET
-reporting is separate work. This package is not yet tested on the customer LMS.
+External SQL/.NET reporting and full simulation-state resume are separate work. This package is not yet tested on the customer LMS.
 
 ROLLBACK
 Use the previous local build for immediate developer testing. Remove optional

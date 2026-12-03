@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><title>TSS2 SCORM review harness</title>
 <style>body{margin:0;background:#142125;color:white;font:15px system-ui}header{padding:12px;display:flex;gap:18px;align-items:center}iframe{width:100%;height:78vh;border:0}pre{white-space:pre-wrap;margin:12px;max-height:14vh;overflow:auto}button{padding:8px}</style>
-<header><strong>DEVELOPER TEST LMS - not Moodle</strong><button id="new">Start new mock attempt</button><button id="fail">Fail next save</button><button id="sample">Submit transport sample</button><span id="status">Waiting for game</span></header>
+<header><strong>DEVELOPER TEST LMS - not Moodle</strong><button id="new">Start new mock attempt</button><button id="fail">Fail next save</button><button id="sample">Submit transport sample</button><label>Load graded report <input id="report" type="file" accept=".json,application/json"></label><span id="status">Waiting for game</span></header>
 <iframe id="game" title="TSS2 simulator"></iframe><pre id="data"></pre>
 <script>
 const key="tss-scorm-review", initial={"cmi.core.student_id":"DEV-REVIEW","cmi.core.student_name":"Developer Review","cmi.core.lesson_mode":"normal","cmi.core.credit":"credit","cmi.core.lesson_status":"not attempted","cmi.suspend_data":"","cmi.interactions._count":"0"};
@@ -21,6 +21,14 @@ document.querySelector("#sample").onclick=()=>{
  if(!bridge){display("Game bridge is not ready yet");return;}
  const report={schemaVersion:1,attemptId:"d".repeat(32),scenarioId:"DEVELOPER-TRANSPORT-SAMPLE",applicationVersion:"harness",profileSeed:42,objectives:[1,2,3,4].map(n=>({id:"WP"+n,isComplete:n===1})),items:[{id:"WP1.TransportSample",objectiveId:"WP1",isComplete:true},{id:"WP2.TransportSample",objectiveId:"WP2",isComplete:false}]};
  const state=bridge.submit(JSON.stringify(report));display("Transport sample: "+state.mode+" - "+state.message);
+};
+document.querySelector("#report").onchange=async event=>{
+ try{
+  const file=event.target.files[0];if(!file)return;
+  const bridge=document.querySelector("#game").contentWindow.TssScorm;
+  if(!bridge){display("Game bridge is not ready yet");return;}
+  const state=bridge.submit(await file.text());display("Loaded report: "+state.mode+" - "+state.message);
+ }catch(error){display("Unable to load report: "+error.message);}
 };
 document.querySelector("#game").src="WebGL_SCORM/index.html";
 display("Waiting for game");
