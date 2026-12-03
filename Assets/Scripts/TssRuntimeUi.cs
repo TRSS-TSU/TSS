@@ -2315,6 +2315,10 @@ public sealed class TssRuntimeUi : MonoBehaviour
     private void ToggleRightSlidePanel(int index)
     {
         _activeRightSlidePanel = _activeRightSlidePanel == index ? -1 : index;
+        if (_activeRightSlidePanel == 0 && _sopSlidePanel)
+            _sopSlidePanel.SetActive(true);
+        else if (_activeRightSlidePanel == 1 && _wp1SlidePanel)
+            _wp1SlidePanel.SetActive(true);
         RefreshHudAdditions();
     }
 

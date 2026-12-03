@@ -145,7 +145,7 @@ public sealed class TssResultsView : MonoBehaviour
         {
             deviceConfigurationText.supportRichText = true;
             var starting = device.IsStartingConfiguration ? "<color=#FFFFFF>STARTING CONFIGURATION — NO TERMINAL CHANGES RECORDED</color>\n\n" : string.Empty;
-            deviceConfigurationText.text = starting + TssCliCommandProcessor.BuildResultsShowReview(device.Configuration, device.PossibleIncorrectConfiguration);
+            deviceConfigurationText.text = starting + TssCliCommandProcessor.BuildResultsShowReview(device.Configuration, device.PossibleIncorrectConfiguration, device.ConfigurationErrors);
         }
     }
 
@@ -154,6 +154,6 @@ public sealed class TssResultsView : MonoBehaviour
     private void ReturnToMainMenu()
     {
         TssResultsHandoff.Clear();
-        SceneManager.LoadScene("MainMenu");
+        SceneManager.LoadScene("MainScene");
     }
 }

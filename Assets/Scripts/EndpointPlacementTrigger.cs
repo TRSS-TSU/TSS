@@ -103,7 +103,7 @@ public sealed class EndpointPlacementTrigger : MonoBehaviour
             createdLabel = true;
         }
 
-        categoryLabel.text = category.ToString();
+        categoryLabel.text = category == EquipmentCategory.DesktopPc ? "Desktop PC" : category.ToString();
         categoryLabel.alignment = TextAlignmentOptions.Center;
         categoryLabel.fontSize = categoryLabelFontSize;
         categoryLabel.textWrappingMode = TextWrappingModes.NoWrap;

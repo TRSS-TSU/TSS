@@ -5,6 +5,198 @@ using Object = UnityEngine.Object;
 
 public sealed class TssScenarioResultsTests
 {
+    private static string AssessedReview(NetworkDeviceState device, TssWorkPackageResult result)
+    {
+        result.ConfigurationErrors.TryGetValue(device.Key, out var errors);
+        return TssCliCommandProcessor.BuildResultsShowReview(device, result.UnmetConditions, errors);
+    }
+
+    [TestCase(EquipmentCategory.Switch)]
+    [TestCase(EquipmentCategory.Router)]
+    public void ResultsShowPasswordsWhileTerminalConfigRemainsMasked(EquipmentCategory category)
+    {
+        var device = new NetworkDeviceState("device", category, "Training", null) {
+            PasswordEncryption = true, EnablePassword = "enable-value", EnableSecret = "secret-value",
+            ConsolePassword = "console-value", VtyPassword = "vty-value"
+        };
+        device.UserPasswords["admin"] = "user<value>";
+        device.StartupSnapshot = device.Clone(false);
+        foreach (var command in new[] { "show running-config", "show startup-config" })
+        {
+            var output = TssCliCommandProcessor.BuildResultsShowOutput(device, command);
+            foreach (var value in new[] { "enable-value", "secret-value", "console-value", "vty-value", "user<value>" })
+                StringAssert.Contains(value, output);
+            StringAssert.DoesNotContain("<encrypted>", output);
+            StringAssert.DoesNotContain("<configured>", output);
+        }
+        StringAssert.Contains("user&lt;value&gt;", TssCliCommandProcessor.BuildResultsShowReview(device));
+        var terminalOutput = TssCliCommandProcessor.BuildRunningConfig(device);
+        StringAssert.Contains("<encrypted>", terminalOutput);
+        StringAssert.Contains("<configured>", terminalOutput);
+        StringAssert.DoesNotContain("console-value", terminalOutput);
+        StringAssert.DoesNotContain("secret-value", terminalOutput);
+    }
+
+    [Test]
+    public void ResultsSnapshotPreservesDevicePropertyErrors()
+    {
+        var scenario = ScriptableObject.CreateInstance<TssScenarioDefinition>();
+        scenario.networkScenario = new NetworkScenarioConfig {
+            enableLayer23Simulation = true,
+            roleBindings = new[] { new NetworkRoleBinding { role = "AN-1", deviceKey = "switch", displayName = "AssignedSwitch", category = EquipmentCategory.Switch } }
+        };
+        var sessionObject = new GameObject("ResultsPropertyRegression");
+        try
+        {
+            var session = sessionObject.AddComponent<TssTrainingSession>();
+            session.BeginScenario(scenario, "RESULTS-TEST");
+            var device = session.NetworkState.GetOrCreateDevice("switch", EquipmentCategory.Switch, "AssignedSwitch", "AN-1");
+            ConfigureSwitch(device, session.NetworkState.Profile);
+            device.ConsolePassword = "wrong";
+            var snapshot = TssResultsSnapshot.Create(session, TssScenarioAssessmentCoordinator.Assess(session));
+            var tab = snapshot.DeviceConfigurations.Single(d => d.StableKey == "switch");
+            Assert.Contains("line con 0|password", tab.ConfigurationErrors.ToList());
+            Assert.IsTrue(tab.PossibleIncorrectConfiguration.Any(c => c.Contains("console password")));
+            var review = TssCliCommandProcessor.BuildResultsShowReview(tab.Configuration, tab.PossibleIncorrectConfiguration, tab.ConfigurationErrors);
+            StringAssert.Contains("<color=#FFFFFF>hostname AssignedSwitch</color>", review);
+            StringAssert.Contains("<color=#FF4D4D> password wrong</color>", review);
+            device.ConsolePassword = "subsequent edit";
+            Assert.AreEqual("wrong", tab.Configuration.ConsolePassword, "The results snapshot must remain frozen.");
+        }
+        finally
+        {
+            Object.DestroyImmediate(sessionObject);
+            Object.DestroyImmediate(scenario);
+        }
+    }
+
+    [Test]
+    public void ResultsHighlightOnlyTheFailedHardeningProperty()
+    {
+        var profile = TssNetworkRunProfile.Create(42, new NetworkScenarioConfig());
+        var state = new TssNetworkSessionState(profile);
+        var device = state.GetOrCreateDevice("AN1", EquipmentCategory.Switch, "AN-1", "AN-1");
+        ConfigureSwitch(device, profile);
+        device.ConsolePassword = "wrong";
+        var review = AssessedReview(device, new TssNetworkWorkPackageEvaluator(state).EvaluateLayer2());
+        StringAssert.Contains("<color=#FFFFFF>hostname AN-1</color>", review);
+        StringAssert.Contains("<color=#FFFFFF>enable secret TrainingEnable</color>", review);
+        StringAssert.Contains("<color=#FF4D4D> password wrong</color>", review);
+        StringAssert.Contains("<color=#FFFFFF> login local</color>", review);
+    }
+
+    [Test]
+    public void ResultsUseScenarioUnusedRangeAndPreserveCorrectPorts()
+    {
+        var config = new NetworkScenarioConfig {
+            unusedPortRequirements = new[] { new NetworkUnusedPortRequirement { deviceRole = "AN-1", firstPort = 8, lastPort = 9, deadVlanName = "Dead_Vlan" } }
+        };
+        var profile = TssNetworkRunProfile.Create(42, config);
+        var state = new TssNetworkSessionState(profile);
+        var device = state.GetOrCreateDevice("AN1", EquipmentCategory.Switch, "AN-1", "AN-1");
+        device.Interfaces["Fa0/7"] = AccessPort("Fa0/7", profile.ReceptionVlan);
+        device.Interfaces["Fa0/8"] = AccessPort("Fa0/8", 1);
+        device.Interfaces["Fa0/9"] = new NetworkInterfaceState { Name = "Fa0/9", AdminUp = false, AccessVlan = profile.DeadVlan };
+        var review = AssessedReview(device, new TssNetworkWorkPackageEvaluator(state).EvaluateLayer2());
+        StringAssert.DoesNotContain("<color=#FF4D4D>Fa0/7", review);
+        StringAssert.DoesNotContain("<color=#FF4D4D>Fa0/9", review);
+        StringAssert.Contains("<color=#FF4D4D>Fa0/8", review);
+    }
+
+    [Test]
+    public void ResultsHighlightAccessVlanAndGatewayWithoutBlamingCorrectVlan()
+    {
+        var config = new NetworkScenarioConfig {
+            requiredPorts = new[] { new NetworkRequiredPort { deviceRole = "AN-1", interfaceName = "Fa0/1", vlanName = "Management" } }
+        };
+        var profile = TssNetworkRunProfile.Create(42, config);
+        var state = new TssNetworkSessionState(profile);
+        var device = state.GetOrCreateDevice("AN1", EquipmentCategory.Switch, "AN-1", "AN-1");
+        device.Interfaces["Fa0/1"] = AccessPort("Fa0/1", 1);
+        device.Interfaces["Fa0/1"].SwitchportModeConfigured = true;
+        device.Interfaces["Fa0/1"].SwitchportAccessVlanConfigured = true;
+        device.DefaultGateway = "1.2.3.4";
+        device.Vlans[profile.ManagementVlan] = profile.ManagementVlanName;
+        var review = AssessedReview(device, new TssNetworkWorkPackageEvaluator(state).EvaluateLayer2());
+        StringAssert.Contains("<color=#FF4D4D> switchport access vlan 1</color>", review);
+        StringAssert.Contains("<color=#FFFFFF> switchport mode access</color>", review);
+        StringAssert.Contains("<color=#FF4D4D>ip default-gateway 1.2.3.4</color>", review);
+        StringAssert.Contains("<color=#FFFFFF>vlan " + profile.ManagementVlan + "</color>", review);
+        StringAssert.Contains("<color=#FFFFFF> name Management</color>", review);
+    }
+
+    [Test]
+    public void ResultsHighlightWrongDefaultRouteAndExposeMissingRequirements()
+    {
+        var profile = TssNetworkRunProfile.Create(42, new NetworkScenarioConfig { routerRole = "CN-1", routerParentInterface = "Fa0/0", routerWanInterface = "Fa0/1" });
+        var state = new TssNetworkSessionState(profile);
+        var router = state.GetOrCreateDevice("router", EquipmentCategory.Router, "CN-1", "CN-1");
+        router.Routes.Add(new NetworkRouteState { Network = "0.0.0.0", Mask = "0.0.0.0", NextHop = "1.2.3.4" });
+        var review = AssessedReview(router, new TssNetworkWorkPackageEvaluator(state).EvaluateLayer3());
+        StringAssert.Contains("<color=#FF4D4D>ip route 0.0.0.0 0.0.0.0 1.2.3.4</color>", review);
+        StringAssert.Contains("UNMET REQUIREMENTS", review);
+        StringAssert.Contains("Provider routing is incomplete.", review);
+        StringAssert.Contains("SHOW STARTUP-CONFIG", review);
+    }
+
+    [Test]
+    public void RequiredSaveTracksMissingStaleAndCurrentConfiguration()
+    {
+        var profile = TssNetworkRunProfile.Create(42, new NetworkScenarioConfig());
+        var state = new TssNetworkSessionState(profile);
+        var device = state.GetOrCreateDevice("AN1", EquipmentCategory.Switch, "AN-1", "AN-1");
+        var evaluator = new TssNetworkWorkPackageEvaluator(state);
+        Assert.IsFalse(evaluator.EvaluateLayer2().IsComplete("WP2.AN-1.Save"));
+        device.StartupSnapshot = device.Clone(false);
+        Assert.IsTrue(evaluator.EvaluateLayer2().IsComplete("WP2.AN-1.Save"));
+        device.Hostname = "changed";
+        Assert.IsFalse(evaluator.EvaluateLayer2().IsComplete("WP2.AN-1.Save"));
+        device.StartupSnapshot = device.Clone(false);
+        Assert.IsTrue(evaluator.EvaluateLayer2().IsComplete("WP2.AN-1.Save"));
+        Assert.IsNull(device.StartupSnapshot.StartupSnapshot);
+        device.PasswordEncryption = true;
+        device.ConsolePassword = "first";
+        device.EnableSecret = "first";
+        device.StartupSnapshot = device.Clone(false);
+        device.ConsolePassword = "second";
+        Assert.IsFalse(evaluator.EvaluateLayer2().IsComplete("WP2.AN-1.Save"), "Encrypted password edits must require a save.");
+        device.ConsolePassword = "first";
+        device.EnableSecret = "second";
+        Assert.IsFalse(evaluator.EvaluateLayer2().IsComplete("WP2.AN-1.Save"), "Enable secret edits must require a save.");
+        var savedReview = TssCliCommandProcessor.BuildResultsShowReview(device);
+        StringAssert.Contains("differs from running configuration", savedReview);
+        StringAssert.Contains("enable secret second", savedReview);
+        device.Interfaces["Fa0/1"] = new NetworkInterfaceState { Name = "Fa0/1", AdminUp = true };
+        device.StartupSnapshot = device.Clone(false);
+        device.Interfaces["Fa0/1"].CarrierUp = true;
+        Assert.IsTrue(evaluator.EvaluateLayer2().IsComplete("WP2.AN-1.Save"), "Link changes must not invalidate a saved configuration.");
+    }
+
+    [Test]
+    public void RouterSubinterfacesMustBelongToAssignedParent()
+    {
+        var config = new NetworkScenarioConfig {
+            routerRole = "CN-1", routerParentInterface = "Fa0/0", routerWanInterface = "Fa0/1",
+            routerSubinterfaceRequirements = new[] { new NetworkRouterSubinterfaceRequirement { vlanName = "Management", networkName = "Management" } }
+        };
+        var profile = TssNetworkRunProfile.Create(42, config);
+        var state = new TssNetworkSessionState(profile);
+        var router = state.GetOrCreateDevice("router", EquipmentCategory.Router, "CN-1", "CN-1");
+        router.Interfaces["Fa0/0"] = new NetworkInterfaceState { Name = "Fa0/0", AdminUp = true, CarrierUp = true, Address = "1.2.3.4" };
+        router.Interfaces["Fa0/1"] = new NetworkInterfaceState { Name = "Fa0/1", AdminUp = true, CarrierUp = true };
+        var sub = new NetworkInterfaceState { Name = "Fa0/1.10", Dot1qVlan = profile.ManagementVlan, Address = profile.ManagementNetwork + ".1", Mask = "255.255.255.0" };
+        router.Interfaces[sub.Name] = sub;
+        var evaluator = new TssNetworkWorkPackageEvaluator(state);
+        Assert.IsFalse(evaluator.EvaluateLayer3().IsComplete("WP3.ParentInterface"));
+        Assert.IsFalse(evaluator.EvaluateLayer3().IsComplete("WP3.Subinterfaces"));
+        router.Interfaces["Fa0/0"].Address = null;
+        router.Interfaces.Remove(sub.Name);
+        sub.Name = "Fa0/0.10";
+        router.Interfaces[sub.Name] = sub;
+        Assert.IsTrue(evaluator.EvaluateLayer3().IsComplete("WP3.ParentInterface"));
+        Assert.IsTrue(evaluator.EvaluateLayer3().IsComplete("WP3.Subinterfaces"));
+    }
+
     [Test]
     public void SwitchResultsReviewUsesUnconfiguredDefaultsAndNumericPorts()
     {
@@ -23,7 +215,7 @@ public sealed class TssScenarioResultsTests
         {
             "AN-1 VLAN 1 management interface is incomplete.",
             "AN-1 unused ports must use the dead VLAN and be shut down."
-        });
+        }, new[] { "Fa0/7|@status" });
         StringAssert.DoesNotContain("SHOW INTERFACES =====", review);
         StringAssert.DoesNotContain("SHOW MAC ADDRESS-TABLE =====", review);
         StringAssert.DoesNotContain("<color=#FF4D4D>!</color>", review);

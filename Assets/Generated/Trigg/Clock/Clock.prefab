@@ -138,6 +138,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ClockTimeController
   hourHandPivot: {fileID: 8125032395317602007}
   minuteHandPivot: {fileID: 4744857091718602168}
+  hourHandOffsetDegrees: 36
+  minuteHandOffsetDegrees: -78
 --- !u!114 &3549757344834791342
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -152,6 +154,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ClockTimeController
   hourHandPivot: {fileID: 8599653481578754863}
   minuteHandPivot: {fileID: 490046119269577337}
+  hourHandOffsetDegrees: 36
+  minuteHandOffsetDegrees: -78
 --- !u!1 &3280164870954499245
 GameObject:
   m_ObjectHideFlags: 0

@@ -722,7 +722,7 @@ public sealed class NetworkDeviceState
     public string GetVlanName(int vlan) => Vlans.TryGetValue(vlan, out var name) ? (name ?? string.Empty).Replace(" (suspended)", string.Empty, StringComparison.OrdinalIgnoreCase) : vlan == 1 ? "default" : "VLAN" + vlan;
     private bool IsRouterSubinterface(NetworkInterfaceState iface) => Category == EquipmentCategory.Router && iface != null && iface.Name.IndexOf('.') >= 0;
     private static string ParentName(string name) => name.Substring(0, name.IndexOf('.'));
-    public NetworkDeviceState Clone()
+    public NetworkDeviceState Clone(bool includeStartup = true)
     {
         var copy = new NetworkDeviceState(Key, Category, Hostname, null)
         {
@@ -747,7 +747,7 @@ public sealed class NetworkDeviceState
         foreach (var pair in Svis) copy.Svis[pair.Key] = pair.Value.Clone();
         foreach (var route in Routes) copy.Routes.Add(new NetworkRouteState { Network = route.Network, Mask = route.Mask, NextHop = route.NextHop });
         foreach (var item in Evidence) copy.Evidence.Add(item);
-        copy.StartupSnapshot = StartupSnapshot?.Clone();
+        copy.StartupSnapshot = includeStartup ? StartupSnapshot?.Clone(false) : null;
         return copy;
     }
 }

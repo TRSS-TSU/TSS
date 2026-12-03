@@ -101,7 +101,7 @@ public sealed class TssCliCommandProcessor
         if (lower is "copy running-config startup-config" or "copy run start" or "write memory" or "wr mem")
         {
             if (device.Mode != TssNetworkCliMode.PrivilegedExec) return Invalid(device);
-            device.StartupSnapshot = device.Clone(); device.Evidence.Add("save"); return Changed(device, "Building configuration...\n[OK]\n");
+            device.StartupSnapshot = device.Clone(false); device.Evidence.Add("save"); return Changed(device, "Building configuration...\n[OK]\n");
         }
         if (lower.StartsWith("show ") || lower.StartsWith("sh ") || lower.StartsWith("ping "))
             return device.Mode is TssNetworkCliMode.UserExec or TssNetworkCliMode.PrivilegedExec
@@ -590,10 +590,10 @@ public sealed class TssCliCommandProcessor
             ? "enable | configure terminal | show running-config | show startup-config | show ip interface brief | show interfaces | show ip route | ping <ip>\n"
             : "enable | configure terminal | show running-config | show startup-config | show vlan brief | show interfaces trunk | show ip interface brief | show interfaces | show mac address-table | ping <ip>\n"
     };
-    public static string BuildRunningConfig(NetworkDeviceState d)
+    public static string BuildRunningConfig(NetworkDeviceState d, bool redactPasswords = true)
     {
         if (d.Category == EquipmentCategory.Router)
-            return BuildRouterRunningConfig(d);
+            return BuildRouterRunningConfig(d, redactPasswords);
 
         var sb = new StringBuilder();
         sb.AppendLine("version 15.0");
@@ -603,10 +603,10 @@ public sealed class TssCliCommandProcessor
         sb.AppendLine(d.PasswordEncryption ? "service password-encryption" : "no service password-encryption");
         sb.AppendLine("!");
         sb.AppendLine("hostname " + d.Hostname);
-        if (!string.IsNullOrWhiteSpace(d.EnablePassword)) sb.AppendLine("enable password " + (d.PasswordEncryption ? "<encrypted>" : d.EnablePassword));
-        if (!string.IsNullOrWhiteSpace(d.EnableSecret)) sb.AppendLine("enable secret <configured>");
+        if (!string.IsNullOrWhiteSpace(d.EnablePassword)) sb.AppendLine("enable password " + (redactPasswords && d.PasswordEncryption ? "<encrypted>" : d.EnablePassword));
+        if (!string.IsNullOrWhiteSpace(d.EnableSecret)) sb.AppendLine("enable secret " + (redactPasswords ? "<configured>" : d.EnableSecret));
         foreach (var user in d.UserPasswords.OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase))
-            sb.AppendLine("username " + user.Key + " password " + (d.PasswordEncryption ? "<encrypted>" : user.Value));
+            sb.AppendLine("username " + user.Key + " password " + (redactPasswords && d.PasswordEncryption ? "<encrypted>" : user.Value));
         if (d.DomainLookupDisabled) sb.AppendLine("no ip domain-lookup");
         sb.AppendLine("!");
         sb.AppendLine("spanning-tree mode pvst");
@@ -672,20 +672,20 @@ public sealed class TssCliCommandProcessor
             sb.AppendLine("!");
         }
         sb.AppendLine("line con 0");
-        if (!string.IsNullOrWhiteSpace(d.ConsolePassword)) sb.AppendLine(" password " + (d.PasswordEncryption ? "<encrypted>" : d.ConsolePassword));
+        if (!string.IsNullOrWhiteSpace(d.ConsolePassword)) sb.AppendLine(" password " + (redactPasswords && d.PasswordEncryption ? "<encrypted>" : d.ConsolePassword));
         if (d.ConsoleLoginRequired) sb.AppendLine(" login");
         if (d.ConsoleLoggingSynchronous) sb.AppendLine(" logging synchronous");
         sb.AppendLine("!");
         if (d.Category == EquipmentCategory.Router && (!string.IsNullOrWhiteSpace(d.AuxPassword) || d.AuxLoginRequired || d.AuxLoggingSynchronous))
         {
             sb.AppendLine("line aux 0");
-            if (!string.IsNullOrWhiteSpace(d.AuxPassword)) sb.AppendLine(" password " + (d.PasswordEncryption ? "<encrypted>" : d.AuxPassword));
+            if (!string.IsNullOrWhiteSpace(d.AuxPassword)) sb.AppendLine(" password " + (redactPasswords && d.PasswordEncryption ? "<encrypted>" : d.AuxPassword));
             if (d.AuxLoginRequired) sb.AppendLine(" login");
             if (d.AuxLoggingSynchronous) sb.AppendLine(" logging synchronous");
             sb.AppendLine("!");
         }
         sb.AppendLine("line vty 0 4");
-        if (!string.IsNullOrWhiteSpace(d.VtyPassword)) sb.AppendLine(" password " + (d.PasswordEncryption ? "<encrypted>" : d.VtyPassword));
+        if (!string.IsNullOrWhiteSpace(d.VtyPassword)) sb.AppendLine(" password " + (redactPasswords && d.PasswordEncryption ? "<encrypted>" : d.VtyPassword));
         if (d.VtyLoginLocal) sb.AppendLine(" login local");
         else if (d.VtyLoginRequired || d.Category == EquipmentCategory.Switch) sb.AppendLine(" login");
         if (d.VtyExecTimeoutMinutes > 0) sb.AppendLine(" exec-timeout " + d.VtyExecTimeoutMinutes);
@@ -721,7 +721,7 @@ public sealed class TssCliCommandProcessor
         return name;
     }
 
-    private static string BuildRouterRunningConfig(NetworkDeviceState d)
+    private static string BuildRouterRunningConfig(NetworkDeviceState d, bool redactPasswords)
     {
         var sb = new StringBuilder();
         sb.AppendLine("version 15.0");
@@ -731,10 +731,10 @@ public sealed class TssCliCommandProcessor
         sb.AppendLine(d.PasswordEncryption ? "service password-encryption" : "no service password-encryption");
         sb.AppendLine("!");
         sb.AppendLine("hostname " + d.Hostname);
-        if (!string.IsNullOrWhiteSpace(d.EnablePassword)) sb.AppendLine("enable password " + (d.PasswordEncryption ? "<encrypted>" : d.EnablePassword));
-        if (!string.IsNullOrWhiteSpace(d.EnableSecret)) sb.AppendLine("enable secret <configured>");
+        if (!string.IsNullOrWhiteSpace(d.EnablePassword)) sb.AppendLine("enable password " + (redactPasswords && d.PasswordEncryption ? "<encrypted>" : d.EnablePassword));
+        if (!string.IsNullOrWhiteSpace(d.EnableSecret)) sb.AppendLine("enable secret " + (redactPasswords ? "<configured>" : d.EnableSecret));
         foreach (var user in d.UserPasswords.OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase))
-            sb.AppendLine("username " + user.Key + " password " + (d.PasswordEncryption ? "<encrypted>" : user.Value));
+            sb.AppendLine("username " + user.Key + " password " + (redactPasswords && d.PasswordEncryption ? "<encrypted>" : user.Value));
         if (d.DomainLookupDisabled) sb.AppendLine("no ip domain-lookup");
         sb.AppendLine("!");
         sb.AppendLine("no aaa new-model");
@@ -765,17 +765,17 @@ public sealed class TssCliCommandProcessor
             sb.AppendLine("!");
         }
         sb.AppendLine("line con 0");
-        if (!string.IsNullOrWhiteSpace(d.ConsolePassword)) sb.AppendLine(" password " + (d.PasswordEncryption ? "<encrypted>" : d.ConsolePassword));
+        if (!string.IsNullOrWhiteSpace(d.ConsolePassword)) sb.AppendLine(" password " + (redactPasswords && d.PasswordEncryption ? "<encrypted>" : d.ConsolePassword));
         if (d.ConsoleLoginRequired) sb.AppendLine(" login");
         if (d.ConsoleLoggingSynchronous) sb.AppendLine(" logging synchronous");
         sb.AppendLine("!");
         sb.AppendLine("line aux 0");
-        if (!string.IsNullOrWhiteSpace(d.AuxPassword)) sb.AppendLine(" password " + (d.PasswordEncryption ? "<encrypted>" : d.AuxPassword));
+        if (!string.IsNullOrWhiteSpace(d.AuxPassword)) sb.AppendLine(" password " + (redactPasswords && d.PasswordEncryption ? "<encrypted>" : d.AuxPassword));
         if (d.AuxLoginRequired) sb.AppendLine(" login");
         if (d.AuxLoggingSynchronous) sb.AppendLine(" logging synchronous");
         sb.AppendLine("!");
         sb.AppendLine("line vty 0 4");
-        if (!string.IsNullOrWhiteSpace(d.VtyPassword)) sb.AppendLine(" password " + (d.PasswordEncryption ? "<encrypted>" : d.VtyPassword));
+        if (!string.IsNullOrWhiteSpace(d.VtyPassword)) sb.AppendLine(" password " + (redactPasswords && d.PasswordEncryption ? "<encrypted>" : d.VtyPassword));
         if (d.VtyLoginLocal) sb.AppendLine(" login local");
         else if (d.VtyLoginRequired || d.Category == EquipmentCategory.Router) sb.AppendLine(" login");
         if (d.VtyExecTimeoutMinutes > 0) sb.AppendLine(" exec-timeout " + d.VtyExecTimeoutMinutes);
@@ -807,85 +807,92 @@ public sealed class TssCliCommandProcessor
     public static IReadOnlyList<string> ResultsShowCommands(EquipmentCategory category)
     {
         return category == EquipmentCategory.Router
-            ? new[] { "show running-config", "show ip interface brief", "show ip route" }
-            : new[] { "show running-config", "show vlan brief", "show interfaces trunk", "show ip interface brief" };
+            ? new[] { "show running-config", "show startup-config", "show ip interface brief", "show ip route" }
+            : new[] { "show running-config", "show startup-config", "show vlan brief", "show interfaces trunk", "show ip interface brief" };
     }
 
-    public static string BuildResultsShowReview(NetworkDeviceState device, IReadOnlyList<string> incorrectCriteria = null)
+    public static string BuildResultsShowReview(NetworkDeviceState device, IReadOnlyList<string> incorrectCriteria = null, IReadOnlyCollection<string> configurationErrors = null)
     {
         var sb = new StringBuilder();
         foreach (var command in ResultsShowCommands(device?.Category ?? default))
         {
             sb.AppendLine("<color=#FFFFFF>===== " + command.ToUpperInvariant() + " =====</color>");
+            if (command == "show startup-config")
+                sb.AppendLine("<color=#FFFFFF>Saved reference: " + (device?.StartupSnapshot == null ? "not saved" : BuildRunningConfig(device, false) == BuildRunningConfig(device.StartupSnapshot, false) ? "matches running configuration" : "differs from running configuration") + ".</color>");
             var context = string.Empty;
             foreach (var rawLine in BuildResultsShowOutput(device, command).Split('\n'))
             {
                 var line = rawLine.TrimEnd('\r');
                 if (line.StartsWith("interface ", StringComparison.OrdinalIgnoreCase)) context = line.Substring("interface ".Length).Trim();
                 if (line.StartsWith("line ", StringComparison.OrdinalIgnoreCase)) context = line.Trim();
+                if (line.StartsWith("vlan ", StringComparison.OrdinalIgnoreCase)) context = line.Trim();
+                if (command == "show interfaces trunk" && line.Contains(" on 802.1q ")) context = line.Split(' ')[0];
                 if (line == "!") context = string.Empty;
                 var escaped = line.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
-                sb.AppendLine(IsIncorrectResultsLine(command, line, context, device, incorrectCriteria) ? "<color=#FF4D4D>" + escaped + "</color>" : "<color=#FFFFFF>" + escaped + "</color>");
+                sb.AppendLine(IsIncorrectResultsLine(command, line, context, configurationErrors) ? "<color=#FF4D4D>" + escaped + "</color>" : "<color=#FFFFFF>" + escaped + "</color>");
             }
             sb.AppendLine();
+        }
+        if (incorrectCriteria != null && incorrectCriteria.Count > 0)
+        {
+            sb.AppendLine("<color=#FFFFFF>===== UNMET REQUIREMENTS =====</color>");
+            foreach (var criterion in incorrectCriteria)
+                sb.AppendLine("<color=#FF4D4D>" + EscapeResultsText(criterion) + "</color>");
         }
         return sb.ToString();
     }
 
-    private static bool IsIncorrectResultsLine(string command, string line, string context, NetworkDeviceState device, IReadOnlyList<string> criteria)
+    private static string EscapeResultsText(string text) => (text ?? string.Empty).Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
+
+    private static bool IsIncorrectResultsLine(string command, string line, string context, IReadOnlyCollection<string> errors)
     {
-        if (criteria == null || criteria.Count == 0 || string.IsNullOrWhiteSpace(line)) return false;
-        var lowerCommand = command.ToLowerInvariant();
-        var lowerLine = line.ToLowerInvariant();
-        var lowerContext = (context ?? string.Empty).ToLowerInvariant();
-        foreach (var criterion in criteria)
+        // Saved output is a reference, not a second assessment of live link state.
+        if (command == "show startup-config" || errors == null || string.IsNullOrWhiteSpace(line) || line == "!") return false;
+        var text = line.Trim();
+        var scope = NormalizeResultsScope(context);
+        foreach (var error in errors)
         {
-            var warning = (criterion ?? string.Empty).ToLowerInvariant();
-            if (lowerLine.StartsWith("vlan name") || lowerLine.StartsWith("----") || lowerLine.StartsWith("interface ")) continue;
-            if (warning.Contains("extra device") && lowerLine.StartsWith("hostname ")) return true;
-            var interfaceName = ExtractInterfaceName(warning);
-            if (!string.IsNullOrEmpty(interfaceName))
+            var separator = error.IndexOf('|');
+            if (separator < 0) continue;
+            var expectedScope = NormalizeResultsScope(error.Substring(0, separator));
+            var prefix = error.Substring(separator + 1);
+            if (command == "show ip interface brief")
             {
-                if (lowerContext == interfaceName || lowerLine.Contains(interfaceName)) return true;
+                var name = NormalizeResultsScope(text.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries)[0]);
+                if (name == expectedScope && (prefix == "@status" || prefix == "shutdown" || prefix == "ip address")) return true;
                 continue;
             }
-            if (warning.Contains("unused ports") && TryGetFastEthernetPort(lowerLine, out var port) && port >= (string.Equals(device?.ExpectedRole, "AN-2", StringComparison.OrdinalIgnoreCase) ? 5 : 7)) return true;
-            if (warning.Contains("vlan database") && (lowerCommand.Contains("vlan") || lowerLine.StartsWith("vlan "))) return true;
-            if (warning.Contains("trunk") && (lowerCommand.Contains("trunk") || lowerLine.Contains("trunk") || lowerLine.Contains("native vlan") || lowerLine.Contains("vlans allowed"))) return true;
-            if (warning.Contains("management interface") &&
-                ((lowerContext == "vlan1" && lowerLine.StartsWith(" ip address ")) ||
-                 (lowerCommand.Contains("interface brief") && lowerLine.StartsWith("vlan1 ") &&
-                  device.Svis.TryGetValue(1, out var vlan1) && vlan1.AdminUp))) return true;
-            if (warning.Contains("subinterfaces") && (lowerContext.Contains(".") || lowerLine.Contains("fa0/0."))) return true;
-            if (warning.Contains("wan configuration") && (lowerContext == "fa0/1" || lowerLine.Contains("fa0/1"))) return true;
-            if (warning.Contains("default route") && (lowerCommand.Contains("route") || lowerLine.StartsWith("s*"))) return true;
-            if (warning.Contains("hardening") && (lowerLine.StartsWith("hostname ") || lowerLine.StartsWith("enable ") || lowerLine.Contains("password-encryption") || lowerLine.Contains("domain-lookup") || lowerLine.StartsWith("banner ") || lowerContext.StartsWith("line ") || lowerLine == "login" || lowerLine.StartsWith(" password"))) return true;
+            if (command == "show vlan brief")
+            {
+                if (int.TryParse(text.Split(' ')[0], out var vlan) && expectedScope == "vlan " + vlan) return true;
+                continue;
+            }
+            if (command == "show interfaces trunk")
+            {
+                if (scope != expectedScope) continue;
+                if ((prefix == "switchport mode" || prefix == "@status") && text.Contains(" on 802.1q ")) return true;
+                if (prefix == "switchport trunk native vlan" && text.StartsWith("Native vlan:", StringComparison.OrdinalIgnoreCase)) return true;
+                if (prefix == "switchport trunk allowed vlan" && text.StartsWith("Vlans allowed on trunk:", StringComparison.OrdinalIgnoreCase)) return true;
+                continue;
+            }
+            if (command != "show running-config" || scope != expectedScope) continue;
+            if (prefix == "@extra" && text.Equals(context, StringComparison.OrdinalIgnoreCase)) return true;
+            // Match a complete command prefix; 'no' forms represent the same property.
+            var property = text.StartsWith("no ", StringComparison.OrdinalIgnoreCase) ? text.Substring(3) : text;
+            var expected = prefix.StartsWith("no ", StringComparison.OrdinalIgnoreCase) ? prefix.Substring(3) : prefix;
+            if (!prefix.StartsWith("@") && (property.Equals(expected.TrimEnd(), StringComparison.OrdinalIgnoreCase) || property.StartsWith(expected.TrimEnd() + " ", StringComparison.OrdinalIgnoreCase))) return true;
         }
         return false;
     }
 
-    private static string ExtractInterfaceName(string warning)
-    {
-        var marker = warning.IndexOf(" fa0/", StringComparison.Ordinal);
-        if (marker < 0) return string.Empty;
-        var start = marker + 1;
-        var end = warning.IndexOf(' ', start);
-        return (end < 0 ? warning.Substring(start) : warning.Substring(start, end - start)).TrimEnd('.');
-    }
-
-    private static bool TryGetFastEthernetPort(string line, out int port)
-    {
-        port = 0;
-        var marker = line.IndexOf("fa0/", StringComparison.OrdinalIgnoreCase);
-        return marker >= 0 && int.TryParse(line.Substring(marker + 4).Split(' ', '\t')[0], out port);
-    }
+    private static string NormalizeResultsScope(string value) => (value ?? string.Empty).Replace("FastEthernet", "Fa", StringComparison.OrdinalIgnoreCase).Replace("GigabitEthernet", "Gi", StringComparison.OrdinalIgnoreCase).Trim().ToLowerInvariant();
 
     public static string BuildResultsShowOutput(NetworkDeviceState device, string command)
     {
         if (device == null) return string.Empty;
         var lower = (command ?? string.Empty).ToLowerInvariant();
-        if (lower == "show running-config") return BuildRunningConfig(device);
-        if (lower == "show startup-config") return device.StartupSnapshot == null ? "startup-config is not present\n" : BuildRunningConfig(device.StartupSnapshot);
+        if (lower == "show running-config") return BuildRunningConfig(device, false);
+        if (lower == "show startup-config") return device.StartupSnapshot == null ? "startup-config is not present\n" : BuildRunningConfig(device.StartupSnapshot, false);
         if (lower == "show vlan brief") return Vlans(device);
         if (lower == "show interfaces trunk") return Trunks(device);
         if (lower == "show ip interface brief" || lower == "show interfaces") return Interfaces(device);

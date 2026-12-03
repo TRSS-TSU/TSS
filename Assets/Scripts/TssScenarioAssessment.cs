@@ -73,7 +73,7 @@ public static class TssScenarioAssessmentCoordinator
             conditions.Add(new TssAssessmentCondition($"WP{workPackage}.NoVerifiableCriteria", label, false));
         }
 
-        return new TssAssessmentWorkPackage(workPackage, unmet.Count == 0, passed, unmet, conditions);
+        return new TssAssessmentWorkPackage(workPackage, unmet.Count == 0, passed, unmet, conditions, result.ConfigurationErrors);
     }
 }
 
@@ -112,14 +112,16 @@ public sealed class TssAssessmentWorkPackage
     public readonly IReadOnlyList<string> CompletedCriteria;
     public readonly IReadOnlyList<string> UnmetCriteria;
     public readonly IReadOnlyList<TssAssessmentCondition> Conditions;
+    public readonly IReadOnlyDictionary<string, HashSet<string>> ConfigurationErrors;
 
-    public TssAssessmentWorkPackage(int workPackage, bool isComplete, IReadOnlyList<string> completedCriteria, IReadOnlyList<string> unmetCriteria, IReadOnlyList<TssAssessmentCondition> conditions = null)
+    public TssAssessmentWorkPackage(int workPackage, bool isComplete, IReadOnlyList<string> completedCriteria, IReadOnlyList<string> unmetCriteria, IReadOnlyList<TssAssessmentCondition> conditions = null, IReadOnlyDictionary<string, HashSet<string>> configurationErrors = null)
     {
         WorkPackage = workPackage;
         IsComplete = isComplete;
         CompletedCriteria = completedCriteria ?? Array.Empty<string>();
         UnmetCriteria = unmetCriteria ?? Array.Empty<string>();
         Conditions = conditions ?? Array.Empty<TssAssessmentCondition>();
+        ConfigurationErrors = configurationErrors;
     }
 }
 
@@ -272,19 +274,21 @@ public sealed class TssResultsSnapshot
             if (workPackage.WorkPackage == 2 && device.Category != EquipmentCategory.Switch) continue;
             if (workPackage.WorkPackage == 3 && device.Category != EquipmentCategory.Router) continue;
             if (workPackage.WorkPackage != 2 && workPackage.WorkPackage != 3) continue;
-            foreach (var criterion in workPackage.UnmetCriteria ?? Array.Empty<string>())
+            if (workPackage.ConfigurationErrors != null && workPackage.ConfigurationErrors.TryGetValue(device.Configuration.Key, out var errors))
+                device.ConfigurationErrors.UnionWith(errors);
+            foreach (var condition in workPackage.Conditions)
             {
-                if (workPackage.WorkPackage == 2 && !MentionsDevice(criterion, device)) continue;
-                device.PossibleIncorrectConfiguration.Add(criterion);
+                if (condition.IsComplete) continue;
+                var role = device.ExpectedRole;
+                var belongsToDevice = workPackage.WorkPackage == 3
+                    ? !string.IsNullOrWhiteSpace(role)
+                    : condition.Id.StartsWith("WP2." + role + ".", StringComparison.OrdinalIgnoreCase)
+                        || condition.Id.StartsWith("WP2.Access:" + role + ":", StringComparison.OrdinalIgnoreCase)
+                        || condition.Id.StartsWith("WP2.Trunk:" + role + ":", StringComparison.OrdinalIgnoreCase)
+                        || condition.Id.Equals("WP2.UnusedPorts:" + role, StringComparison.OrdinalIgnoreCase);
+                if (belongsToDevice) device.PossibleIncorrectConfiguration.Add(condition.Label);
             }
         }
-    }
-
-    private static bool MentionsDevice(string criterion, TssDeviceConfigurationSnapshot device)
-    {
-        return (!string.IsNullOrWhiteSpace(device.ExpectedRole) && criterion.IndexOf(device.ExpectedRole, StringComparison.OrdinalIgnoreCase) >= 0)
-            || (!string.IsNullOrWhiteSpace(device.Hostname) && criterion.IndexOf(device.Hostname, StringComparison.OrdinalIgnoreCase) >= 0)
-            || (!string.IsNullOrWhiteSpace(device.StableKey) && criterion.IndexOf(device.StableKey, StringComparison.OrdinalIgnoreCase) >= 0);
     }
 
     private static void AddDevice(Dictionary<string, TssDeviceConfigurationSnapshot> byKey, string key, EquipmentCategory category, string role, string hostname, string location, bool installed, NetworkDeviceState device)
@@ -436,6 +440,7 @@ public sealed class TssDeviceConfigurationSnapshot
     public bool IsStartingConfiguration;
     public NetworkDeviceState Configuration;
     public readonly List<string> PossibleIncorrectConfiguration = new();
+    public readonly HashSet<string> ConfigurationErrors = new(StringComparer.OrdinalIgnoreCase);
     public int ExpectedOrder = int.MaxValue;
     public TssDeviceConfigurationSnapshot(string key, EquipmentCategory category, string role, string hostname, string location, bool installed, bool recorded, NetworkDeviceState configuration)
     { StableKey = key; Category = category; ExpectedRole = role ?? string.Empty; Hostname = hostname ?? string.Empty; Location = location ?? string.Empty; IsInstalled = installed; HasTerminalState = recorded; Configuration = configuration; }
