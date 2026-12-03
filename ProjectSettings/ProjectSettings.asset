@@ -943,11 +943,11 @@ PlayerSettings:
   captureStartupLogs: {}
   activeInputHandler: 1
   windowsGamepadBackendHint: 0
-  cloudProjectId: 171cc94d-9d5d-4858-a357-3a6957eea024
+  cloudProjectId: d8977d11-e002-4aab-8c23-4c5b0075382e
   framebufferDepthMemorylessMode: 0
   qualitySettingsNames: []
-  projectName: TSS (1)
-  organizationId: keesleritu
+  projectName: TSS2
+  organizationId: b22716c7-54f6-438f-0000-02407c7027e9
   cloudEnabled: 0
   legacyClampBlendShapeWeights: 0
   hmiLoadingImage: {fileID: 0}
