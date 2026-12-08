@@ -19,7 +19,7 @@ document.querySelector("#fail").onclick=()=>{fail=true;display("Next commit will
 document.querySelector("#sample").onclick=()=>{
  const bridge=document.querySelector("#game").contentWindow.TssScorm;
  if(!bridge){display("Game bridge is not ready yet");return;}
- const report={schemaVersion:1,attemptId:"d".repeat(32),scenarioId:"DEVELOPER-TRANSPORT-SAMPLE",applicationVersion:"harness",profileSeed:42,objectives:[1,2,3,4].map(n=>({id:"WP"+n,isComplete:n===1})),items:[{id:"WP1.TransportSample",objectiveId:"WP1",isComplete:true},{id:"WP2.TransportSample",objectiveId:"WP2",isComplete:false}]};
+ const report={schemaVersion:2,attemptId:crypto.randomUUID().replaceAll('-',''),scenarioId:"DEVELOPER-TRANSPORT-SAMPLE",applicationVersion:"harness",profileSeed:42,hasScore:false,tasks:[],devices:[],objectives:[1,2,3,4].map(n=>({id:"WP"+n,isComplete:n===1})),items:[{id:"WP1.TransportSample",objectiveId:"WP1",isComplete:true},{id:"WP2.TransportSample",objectiveId:"WP2",isComplete:false}]};
  const state=bridge.submit(JSON.stringify(report));display("Transport sample: "+state.mode+" - "+state.message);
 };
 document.querySelector("#report").onchange=async event=>{

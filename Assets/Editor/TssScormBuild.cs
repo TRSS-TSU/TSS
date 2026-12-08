@@ -15,8 +15,15 @@ public static class TssScormBuild
 
     [MenuItem("TSS/Build/Build WebGL and SCORM 1.2")]
     public static void Build()
+        => BuildTo(Output, ZipPath, StatusPath, false);
+
+    [MenuItem("TSS/Build/Build Attempt Archive Test SCORM")]
+    public static void BuildAttemptArchiveTest()
+        => BuildTo("Builds/AttemptArchiveTesting/WebGL_SCORM", "Builds/AttemptArchiveTesting/TSS2_AttemptArchive_TEST.zip", "Builds/AttemptArchiveTesting/BuildStatus.txt", true);
+
+    private static void BuildTo(string output, string zipPath, string statusPath, bool archiveTest)
     {
-        Directory.CreateDirectory("Builds");
+        Directory.CreateDirectory(Path.GetDirectoryName(statusPath));
         var compression = PlayerSettings.WebGL.compressionFormat;
         try
         {
@@ -31,25 +38,26 @@ public static class TssScormBuild
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
             if (scenes.Length == 0 || !scenes.Contains("Assets/Scenes/Results.unity"))
                 throw new InvalidOperationException("Enabled build scenes must include Results.");
-            File.WriteAllText(StatusPath, "BUILDING: " + DateTime.UtcNow.ToString("O"));
+            File.WriteAllText(statusPath, "BUILDING: " + DateTime.UtcNow.ToString("O"));
             // Moodle and Python HTTP hosting do not need special Content-Encoding headers.
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
-            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = scenes, locationPathName = Output, target = BuildTarget.WebGL, options = BuildOptions.None });
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = scenes, locationPathName = output, target = BuildTarget.WebGL, options = BuildOptions.None });
             if (report.summary.result != BuildResult.Succeeded) throw new InvalidOperationException("WebGL build " + report.summary.result + "; errors=" + report.summary.totalErrors);
-            Package(Output, ZipPath);
-            File.Copy("Tools/ScormReview.html", "Builds/ScormReview.html", true);
-            File.WriteAllText(StatusPath, "SUCCEEDED: " + Path.GetFullPath(ZipPath) + "\n" + DateTime.UtcNow.ToString("O"));
-            Debug.Log("[TSS SCORM] Built local-compatible WebGL and SCORM 1.2 ZIP: " + ZipPath);
+            if (archiveTest) File.WriteAllText(Path.Combine(output, "archive-config.js"), "window.TssArchiveConfig = { enabled: true, environment: 'test', endpoint: 'https://taylortoast.tech/tss2-attempts/api/attempts' };\n");
+            Package(output, zipPath, archiveTest);
+            File.Copy("Tools/ScormReview.html", Path.Combine(Path.GetDirectoryName(statusPath), "ScormReview.html"), true);
+            File.WriteAllText(statusPath, "SUCCEEDED: " + Path.GetFullPath(zipPath) + "\n" + DateTime.UtcNow.ToString("O"));
+            Debug.Log("[TSS SCORM] Built local-compatible WebGL and SCORM 1.2 ZIP: " + zipPath);
         }
         catch (Exception e)
         {
-            File.WriteAllText(StatusPath, "FAILED: " + e.Message);
+            File.WriteAllText(statusPath, "FAILED: " + e.Message);
             Debug.LogError("[TSS SCORM] " + e);
         }
         finally { PlayerSettings.WebGL.compressionFormat = compression; }
     }
 
-    public static void Package(string folder, string zipPath)
+    public static void Package(string folder, string zipPath, bool archiveTest = false)
     {
         if (!File.Exists(Path.Combine(folder, "scorm.js")) || !File.ReadAllText(Path.Combine(folder, "index.html")).Contains("scorm.js"))
             throw new InvalidOperationException("Build with the SCORM-enabled template before packaging.");
@@ -60,11 +68,11 @@ public static class TssScormBuild
         XNamespace adl = "http://www.adlnet.org/xsd/adlcp_rootv1p2";
         var resource = new XElement(ims + "resource", new XAttribute("identifier", "TSS2_RESOURCE"), new XAttribute("type", "webcontent"), new XAttribute(adl + "scormtype", "sco"), new XAttribute("href", "index.html"), files.Select(f => new XElement(ims + "file", new XAttribute("href", f))));
         var manifest = new XDocument(new XDeclaration("1.0", "utf-8", null),
-            new XElement(ims + "manifest", new XAttribute("identifier", "TSS2_SCORM_12"), new XAttribute("version", "1"), new XAttribute(XNamespace.Xmlns + "adlcp", adl),
+            new XElement(ims + "manifest", new XAttribute("identifier", archiveTest ? "TSS2_ARCHIVE_TEST" : "TSS2_SCORM_12"), new XAttribute("version", "1"), new XAttribute(XNamespace.Xmlns + "adlcp", adl),
                 new XElement(ims + "metadata", new XElement(ims + "schema", "ADL SCORM"), new XElement(ims + "schemaversion", "1.2")),
                 new XElement(ims + "organizations", new XAttribute("default", "TSS2_ORGANIZATION"),
-                    new XElement(ims + "organization", new XAttribute("identifier", "TSS2_ORGANIZATION"), new XElement(ims + "title", "TSS2 Training Simulator"),
-                        new XElement(ims + "item", new XAttribute("identifier", "TSS2_ACTIVITY"), new XAttribute("identifierref", "TSS2_RESOURCE"), new XElement(ims + "title", "TSS2 - Evaluation Review")))),
+                    new XElement(ims + "organization", new XAttribute("identifier", "TSS2_ORGANIZATION"), new XElement(ims + "title", archiveTest ? "TSS2 Attempt Archive Test" : "TSS2 Training Simulator"),
+                        new XElement(ims + "item", new XAttribute("identifier", "TSS2_ACTIVITY"), new XAttribute("identifierref", "TSS2_RESOURCE"), new XElement(ims + "title", archiveTest ? "TSS2 - Attempt Archive Test" : "TSS2 - Evaluation Review")))),
                 new XElement(ims + "resources", resource)));
         manifest.Save(Path.Combine(folder, "imsmanifest.xml"));
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(zipPath)));

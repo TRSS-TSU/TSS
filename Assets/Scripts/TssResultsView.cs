@@ -29,6 +29,15 @@ public sealed class TssResultsView : MonoBehaviour
     private Button _submitResultsButton;
     private Text _submissionStatus;
     private TssResultsSnapshot _snapshot;
+    private bool _hasSubmitted;
+    private float _nextSubmissionPoll;
+
+    private void Update()
+    {
+        if (_snapshot == null || Time.unscaledTime < _nextSubmissionPoll) return;
+        _nextSubmissionPoll = Time.unscaledTime + .5f;
+        RefreshSubmissionStatus(TssScormSession.GetState(_snapshot?.AttemptId));
+    }
 
     private void Awake()
     {
@@ -54,7 +63,7 @@ public sealed class TssResultsView : MonoBehaviour
 
         _snapshot = snapshot;
         EnsureSubmissionControls();
-        RefreshSubmissionStatus(TssScormSession.GetState());
+        RefreshSubmissionStatus(TssScormSession.GetState(_snapshot?.AttemptId));
         var assessment = snapshot.Assessment;
         if (scenarioText)
             scenarioText.text = string.IsNullOrWhiteSpace(assessment.ScenarioName) ? "Scenario unavailable" : assessment.ScenarioName;
@@ -188,8 +197,8 @@ public sealed class TssResultsView : MonoBehaviour
 
     private void SubmitResults()
     {
+        _hasSubmitted = true;
         if (_submitResultsButton) _submitResultsButton.interactable = false;
-        if (_submissionStatus) _submissionStatus.text = "Submitting results to LMS...";
         RefreshSubmissionStatus(TssScormSession.Submit(_snapshot));
     }
 
@@ -197,11 +206,17 @@ public sealed class TssResultsView : MonoBehaviour
     {
         if (_snapshot?.Rubric != null && !_snapshot.Rubric.IsValid)
             state = new TssScormState { mode = "invalid", message = "Scoring configuration error: " + string.Join("; ", _snapshot.Rubric.Errors) };
-        if (_submissionStatus) _submissionStatus.text = state.message;
+        var archive = TssScormSession.GetArchiveState();
+        var retryArchive = archive.mode == "error";
+        if (_submissionStatus) _submissionStatus.text = state.message + (archive.mode != "disabled" && (_hasSubmitted || retryArchive || archive.mode == "saved") ? "\n" + archive.message : string.Empty);
         if (!_submitResultsButton) return;
-        _submitResultsButton.interactable = _snapshot != null && state.CanSubmit;
+        _submitResultsButton.interactable = _snapshot != null && state.mode != "invalid" && state.mode != "review" && archive.mode != "saving" && (state.CanSubmit || retryArchive);
         var label = _submitResultsButton.GetComponentInChildren<Text>();
-        if (label) label.text = state.mode == "submitted" ? "SUBMITTED" : state.hasPendingSubmission ? "RETRY SUBMISSION" : "SUBMIT TO LMS";
+#if TSS_AFNET_DEMO
+        if (label) label.text = state.mode == "saving" ? "SAVING ATTEMPT" : state.mode == "submitted" ? "ATTEMPT SAVED" : state.mode == "error" ? "RETRY SAVE" : "SAVE ATTEMPT";
+#else
+        if (label) label.text = archive.mode == "saving" ? "SAVING ATTEMPT" : retryArchive || state.hasPendingSubmission ? "RETRY SUBMISSION" : state.mode == "submitted" ? "SUBMITTED" : "SUBMIT TO LMS";
+#endif
     }
 
     private void ReturnToMainMenu()

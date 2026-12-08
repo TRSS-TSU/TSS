@@ -17,10 +17,21 @@ graphify-out/
 ExportedObj/
 .consulo/
 
+Docs/
+
+Tools/
+
+For_AFNET_Demo/
+
+Server/
+
 plans/
 sites/
 
 *.csproj
+!Server/AttemptArchive/AttemptArchive.csproj
+Server/**/bin/
+Server/**/obj/
 *.unityproj
 *.sln
 *.slnx

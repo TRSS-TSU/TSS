@@ -42,6 +42,19 @@ public sealed class TssScormTask
 }
 
 [Serializable]
+public sealed class TssArchiveState
+{
+    public string mode = "disabled", message = "", attemptId = "";
+}
+
+[Serializable]
+public sealed class TssArchiveDevice
+{
+    public string key, label, category, location, configuration, stateMessage;
+    public bool installed, startingConfiguration;
+}
+
+[Serializable]
 public sealed class TssScormReport
 {
     public int schemaVersion = 2;
@@ -54,6 +67,9 @@ public sealed class TssScormReport
     public string scenarioId;
     public string applicationVersion;
     public int profileSeed;
+    public string studentId;
+    public float elapsedSeconds;
+    public List<TssArchiveDevice> devices = new();
     public List<TssScormObjective> objectives = new();
     public List<TssScormItem> items = new();
 
@@ -63,8 +79,16 @@ public sealed class TssScormReport
         if (snapshot.Rubric != null && !snapshot.Rubric.IsValid) throw new ArgumentException("Rubric configuration is invalid.");
         var report = new TssScormReport {
             attemptId = snapshot.AttemptId, scenarioId = snapshot.Assessment.ScenarioId,
-            applicationVersion = Application.version, profileSeed = snapshot.NetworkProfile?.Seed ?? 0
+            applicationVersion = Application.version, profileSeed = snapshot.NetworkProfile?.Seed ?? 0,
+            studentId = snapshot.StudentId, elapsedSeconds = snapshot.ElapsedSeconds
         };
+        foreach (var device in snapshot.DeviceConfigurations)
+            report.devices.Add(new TssArchiveDevice {
+                key = device.StableKey, label = device.Label, category = device.Category.ToString(), location = device.Location,
+                installed = device.IsInstalled, startingConfiguration = device.IsStartingConfiguration, stateMessage = device.StateMessage,
+                configuration = device.HasTerminalState && device.Configuration != null ?
+                    TssCliCommandProcessor.BuildResultsShowReview(device.Configuration, device.PossibleIncorrectConfiguration, device.ConfigurationErrors) : string.Empty
+            });
         foreach (var wp in snapshot.Assessment.WorkPackages)
         {
             var objectiveId = "WP" + wp.WorkPackage;
@@ -112,16 +136,34 @@ public sealed class TssScormReport
 public static class TssScormSession
 {
 #if UNITY_WEBGL && !UNITY_EDITOR
+#if TSS_AFNET_DEMO
+    [DllImport("__Internal")] private static extern string TssDemo_GetState(string attemptId);
+    [DllImport("__Internal")] private static extern void TssDemo_Submit(string attemptId, string report);
+#else
     [DllImport("__Internal")] private static extern string TssScorm_GetState();
     [DllImport("__Internal")] private static extern string TssScorm_Submit(string report);
+    [DllImport("__Internal")] private static extern string TssArchive_GetState();
+#endif
 #endif
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void Initialize() => GetState();
 
-    public static TssScormState GetState()
+    public static TssArchiveState GetArchiveState()
     {
-#if UNITY_WEBGL && !UNITY_EDITOR
+#if UNITY_WEBGL && !UNITY_EDITOR && !TSS_AFNET_DEMO
+        try { return JsonUtility.FromJson<TssArchiveState>(TssArchive_GetState()) ?? new TssArchiveState(); }
+        catch (Exception) { return new TssArchiveState { mode = "error", message = "Attempt archive unavailable. Please retry." }; }
+#else
+        return new TssArchiveState();
+#endif
+    }
+
+    public static TssScormState GetState(string attemptId = "")
+    {
+#if UNITY_WEBGL && !UNITY_EDITOR && TSS_AFNET_DEMO
+        return JsonUtility.FromJson<TssScormState>(TssDemo_GetState(attemptId ?? "")) ?? new TssScormState();
+#elif UNITY_WEBGL && !UNITY_EDITOR
         try { return JsonUtility.FromJson<TssScormState>(TssScorm_GetState()) ?? new TssScormState(); }
         catch (Exception) { return new TssScormState { mode = "error", message = "LMS connection unavailable. Retry submission or contact your instructor." }; }
 #else
@@ -131,7 +173,14 @@ public static class TssScormSession
 
     public static TssScormState Submit(TssResultsSnapshot snapshot)
     {
-#if UNITY_WEBGL && !UNITY_EDITOR
+#if UNITY_WEBGL && !UNITY_EDITOR && TSS_AFNET_DEMO
+        var report = TssScormReport.Create(snapshot);
+        // IIS supplies the participant identity for this build.
+        report.studentId = string.Empty;
+        try { TssDemo_Submit(report.attemptId, JsonUtility.ToJson(report)); }
+        catch (Exception) { return new TssScormState { mode = "error", message = "Could not save the attempt. Retry submission." }; }
+        return GetState(report.attemptId);
+#elif UNITY_WEBGL && !UNITY_EDITOR
         try {
             var state = GetState();
             var report = state.hasPendingSubmission ? string.Empty : JsonUtility.ToJson(TssScormReport.Create(snapshot));

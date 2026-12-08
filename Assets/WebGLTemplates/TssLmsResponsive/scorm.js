@@ -2,7 +2,7 @@
 (function (root) {
   "use strict";
   var api = null, initialized = false, finished = false, metadata = null, draft = null;
-  var startedAt = Date.now();
+  var startedAt = Date.now(), archiveReport = null;
   var state = { mode: "local", learnerId: "", learnerName: "", message: "Local testing - LMS reporting unavailable.", submittedAttemptId: "", hasPendingSubmission: false };
 
   function findApi(start) {
@@ -116,6 +116,7 @@
     try {
       var report = draft ? draft.report : JSON.parse(json);
       validate(report);
+      archiveReport = report;
       if (metadata && metadata.pending && metadata.attemptId !== report.attemptId) throw new Error("Retry the original pending results before starting another LMS attempt.");
       if (!draft) {
         var count = read("cmi.interactions._count");
@@ -194,7 +195,25 @@
     checkpoint();
     try { call("LMSFinish", [""]); finished = true; } catch (e) { fail(e.message || "LMS session could not close."); }
   }
-  root.TssScorm = { getState: function () { initialize(); return state; }, submit: submit, checkpoint: checkpoint, finish: finish };
+  root.TssScorm = { getState: function () { initialize(); return state; }, submit: function (json) {
+    initialize();
+    if (root.TssAttemptArchive && json && state.mode === "connected") {
+      var previous = root.TssAttemptArchive.getState(state.learnerId);
+      try {
+        if (previous.mode === "error" && previous.attemptId && previous.attemptId !== JSON.parse(json).attemptId) {
+          root.TssAttemptArchive.retry(state);
+          return state;
+        }
+      } catch (_) { /* The normal report validator handles malformed JSON. */ }
+    }
+    archiveReport = null;
+    var result = submit(json);
+    if (root.TssAttemptArchive) {
+      if (archiveReport) root.TssAttemptArchive.submit(archiveReport, result);
+      else root.TssAttemptArchive.retry(result);
+    }
+    return result;
+  }, checkpoint: checkpoint, finish: finish };
   if (root.document) root.document.addEventListener("visibilitychange", function () { if (root.document.hidden) checkpoint(); });
   if (root.addEventListener) root.addEventListener("pagehide", function (event) { if (event.persisted) checkpoint(); else finish(); });
   if (root.setInterval) root.setInterval(checkpoint, 60000);
