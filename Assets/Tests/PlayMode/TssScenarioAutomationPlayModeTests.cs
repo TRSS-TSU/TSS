@@ -2,12 +2,85 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
+using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 
 public sealed class TssScenarioAutomationPlayModeTests
 {
+    [UnityTest]
+    public IEnumerator CapstoneHudTabsScrollAndMoveCompletedTasks()
+    {
+        yield return SceneManager.LoadSceneAsync("Assets/Scenes/TSS.unity");
+        var session = TssTrainingSession.Instance;
+        Assert.IsNotNull(session);
+        var data = JsonUtility.FromJson<TssExternalScenarioData>(
+            File.ReadAllText(Path.Combine(Application.streamingAssetsPath, "Scenarios", "capstone.json")));
+        Assert.IsTrue(TssExternalScenarioLoader.TryCreate(
+            data,
+            Resources.Load<TssScenarioCatalog>(TssScenarioCatalog.ResourcePath),
+            out var scenario,
+            out var errors), string.Join("\n", errors));
+        session.BeginScenario(scenario, "HUD-CHECK");
+
+        var panel = Object.FindObjectsByType<RectTransform>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+            .Single(rect => rect.name == "HudWp1SlidePanel" && rect.Find("WP2Button"));
+        Assert.AreEqual(new Vector2(1090, 1500), panel.rect.size);
+        panel.parent.Find("WP1Button").GetComponent<Button>().onClick.Invoke();
+
+        for (var workPackage = 1; workPackage <= 4; workPackage++)
+        {
+            panel.Find($"WP{workPackage}Button").GetComponent<Button>().onClick.Invoke();
+            var visible = panel.GetComponentsInChildren<ScrollRect>().Single();
+            Assert.AreEqual($"WorkPackage{workPackage}", visible.transform.parent.name);
+            Assert.IsTrue(visible.vertical);
+            Assert.IsFalse(visible.horizontal);
+            Assert.AreEqual(36f, visible.content.GetComponent<TMP_Text>().fontSize);
+            if (workPackage == 2)
+            {
+                var tasks = visible.content.GetComponent<TMP_Text>().text;
+                StringAssert.Contains("[ ] <b>Configure the required access ports</b>", tasks);
+                StringAssert.Contains("[ ] <b>Configure the required switch trunks</b>", tasks);
+                StringAssert.DoesNotContain("access port is incomplete.", tasks);
+                StringAssert.DoesNotContain("trunk is incomplete.", tasks);
+            }
+        }
+
+        panel.Find("WP1Button").GetComponent<Button>().onClick.Invoke();
+        var scroll = panel.GetComponentInChildren<ScrollRect>();
+        var body = scroll.content.GetComponent<TMP_Text>();
+        const string heading = "<b>Place all required rack and endpoint equipment</b>";
+        StringAssert.Contains(heading, body.text);
+        StringAssert.DoesNotContain("[x]", body.text);
+        StringAssert.Contains("[ ] <b>Install all required player cable runs", body.text);
+        StringAssert.Contains("[ ] <b>Terminate all required", body.text);
+        StringAssert.DoesNotContain("is not connected with the required", body.text);
+        StringAssert.DoesNotContain("InterCloset uses one crossover", body.text);
+        StringAssert.DoesNotContain("Infrastructure001:", body.text);
+        scroll.viewport.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 240);
+        Canvas.ForceUpdateCanvases();
+        Assert.Greater(scroll.content.rect.height, scroll.viewport.rect.height);
+        scroll.OnScroll(new PointerEventData(EventSystem.current) { scrollDelta = new Vector2(0, -4) });
+        Assert.Greater(scroll.content.anchoredPosition.y, 0f);
+
+        var placement = new TssScenarioAutomation(session).PlaceAllEquipment();
+        Assert.AreEqual(0, placement.failedPlacements, placement.ToString());
+        StringAssert.DoesNotContain(heading, body.text);
+
+        panel.Find("CompletedButton").GetComponent<Button>().onClick.Invoke();
+        StringAssert.Contains(heading, body.text);
+        StringAssert.Contains("[x]", body.text);
+        StringAssert.DoesNotContain("[ ]", body.text);
+        Assert.AreEqual(0f, scroll.content.anchoredPosition.y);
+
+        panel.Find("IncompleteButton").GetComponent<Button>().onClick.Invoke();
+        StringAssert.Contains("<b>Terminate all required", body.text);
+        StringAssert.DoesNotContain("[x]", body.text);
+    }
+
     [UnityTest]
     public IEnumerator CapstoneAutomationPlacesRouterConnectsAndTerminates()
     {

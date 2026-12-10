@@ -67,10 +67,13 @@ public sealed class TssRuntimeUi : MonoBehaviour
     private int _activeHudSlidePanel = -1;
     private GameObject _sopSlidePanel;
     private GameObject _wp1SlidePanel;
-    private TMP_Text _wp1SlideTitleText;
-    private TMP_Text _wp1SlideBodyText;
-    private readonly TMP_Text[] _workPackageTitleTexts = new TMP_Text[4];
+    private readonly Button[] _workPackageTabs = new Button[4];
     private readonly TMP_Text[] _workPackageBodyTexts = new TMP_Text[4];
+    private readonly ScrollRect[] _workPackageScrolls = new ScrollRect[4];
+    private Button _incompleteTasksButton;
+    private Button _completedTasksButton;
+    private int _selectedWorkPackage;
+    private bool _showCompletedTasks;
     private int _activeRightSlidePanel = -1;
 
     private GameObject _casePanel;
@@ -1185,50 +1188,53 @@ public sealed class TssRuntimeUi : MonoBehaviour
         _sopSlidePanel = _sopPanel;
         EnsureSlidePanelOverlay(_sopSlidePanel);
 
-        var wp1 = _hudRoot.Find("HudWp1SlidePanel");
-        _wp1SlidePanel = wp1 ? wp1.gameObject : null;
-        EnsureSlidePanelOverlay(_wp1SlidePanel);
-        _wp1SlideTitleText = wp1 ? wp1.Find("Title")?.GetComponent<TMP_Text>() : null;
-        _wp1SlideBodyText = wp1 ? wp1.Find("Body")?.GetComponent<TMP_Text>() : null;
+        var panel = _hudRoot.Find("HudWp1SlidePanel") as RectTransform;
+        if (!panel)
+            return;
 
-        for (var i = 0; i < _workPackageBodyTexts.Length; i++)
+        _wp1SlidePanel = panel.gameObject;
+        EnsureSlidePanelOverlay(_wp1SlidePanel);
+        panel.anchoredPosition = RightSlidePanelHiddenPosition(panel);
+
+        for (var i = 0; i < _workPackageTabs.Length; i++)
         {
-            var section = wp1?.Find($"WorkPackage{i + 1}");
-            _workPackageTitleTexts[i] = section?.Find("Title")?.GetComponent<TMP_Text>();
-            _workPackageBodyTexts[i] = (section?.Find("Body") ?? section?.Find("Viewport/Body"))?.GetComponent<TMP_Text>();
-            if (i > 0 && _workPackageBodyTexts[i])
-                EnsureWorkPackageScroll(section, _workPackageBodyTexts[i]);
+            var number = i + 1;
+            var scroll = panel.Find($"WorkPackage{number}/Viewport").GetComponent<ScrollRect>();
+            _workPackageScrolls[i] = scroll;
+            _workPackageBodyTexts[i] = scroll.content.GetComponent<TMP_Text>();
+            _workPackageTabs[i] = panel.Find($"WP{number}Button").GetComponent<Button>();
+
+            var index = i;
+            _workPackageTabs[i].onClick.AddListener(() => SelectWorkPackageView(index, false));
         }
+
+        _incompleteTasksButton = panel.Find("IncompleteButton").GetComponent<Button>();
+        _incompleteTasksButton.onClick.AddListener(() => SelectWorkPackageView(_selectedWorkPackage, false));
+        _completedTasksButton = panel.Find("CompletedButton").GetComponent<Button>();
+        _completedTasksButton.onClick.AddListener(() => SelectWorkPackageView(_selectedWorkPackage, true));
     }
 
-    private static void EnsureWorkPackageScroll(Transform section, TMP_Text body)
+    private void SelectWorkPackageView(int index, bool completed)
     {
-        if (section.Find("Viewport")) return;
-        var viewport = new GameObject("Viewport", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Mask), typeof(ScrollRect));
-        var rect = (RectTransform)viewport.transform;
-        rect.SetParent(section, false);
-        rect.anchorMin = Vector2.zero;
-        rect.anchorMax = Vector2.one;
-        rect.offsetMin = new Vector2(18, 18);
-        rect.offsetMax = new Vector2(-18, -65);
-        viewport.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0.01f);
-        viewport.GetComponent<Mask>().showMaskGraphic = false;
+        _selectedWorkPackage = index;
+        _showCompletedTasks = completed;
+        for (var i = 0; i < _workPackageTabs.Length; i++)
+        {
+            _workPackageScrolls[i].transform.parent.gameObject.SetActive(i == index);
+            _workPackageTabs[i].targetGraphic.color = i == index
+                ? new Color32(178, 111, 0, 255)
+                : new Color32(20, 83, 109, 255);
+        }
 
-        var content = body.rectTransform;
-        content.SetParent(rect, false);
-        content.anchorMin = new Vector2(0, 1);
-        content.anchorMax = Vector2.one;
-        content.pivot = new Vector2(0.5f, 1);
-        content.anchoredPosition = Vector2.zero;
-        content.sizeDelta = Vector2.zero;
-        body.fontSize = 16;
+        var selected = new Color32(36, 109, 54, 255);
+        var unselected = new Color32(29, 63, 37, 255);
+        _incompleteTasksButton.targetGraphic.color = completed ? unselected : selected;
+        _completedTasksButton.targetGraphic.color = completed ? selected : unselected;
 
-        var scroll = viewport.GetComponent<ScrollRect>();
-        scroll.viewport = rect;
-        scroll.content = content;
-        scroll.horizontal = false;
-        scroll.vertical = true;
-        scroll.scrollSensitivity = 22;
+        RefreshRightSlidePanels();
+        var scroll = _workPackageScrolls[index];
+        scroll.StopMovement();
+        scroll.content.anchoredPosition = Vector2.zero;
     }
 
     private void RefreshHudAdditions()
@@ -1386,22 +1392,19 @@ public sealed class TssRuntimeUi : MonoBehaviour
 
     private void RefreshRightSlidePanels()
     {
-        for (var i = 0; i < _workPackageBodyTexts.Length; i++)
-        {
-            if (_workPackageTitleTexts[i])
-                _workPackageTitleTexts[i].text = $"WP{i + 1}";
-            if (_workPackageBodyTexts[i])
-            {
-                _workPackageBodyTexts[i].text = WorkPackageChecklistText(i + 1);
-                if (i > 0)
-                    _workPackageBodyTexts[i].rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, _workPackageBodyTexts[i].preferredHeight + 12);
-            }
-        }
+        if (_activeRightSlidePanel != 1 || !session)
+            return;
 
-        if (_wp1SlideTitleText)
-            _wp1SlideTitleText.text = "WORK PACKAGES";
-        if (_wp1SlideBodyText)
-            _wp1SlideBodyText.text = WorkPackageChecklistText(1);
+        var body = _workPackageBodyTexts[_selectedWorkPackage];
+        if (!body)
+            return;
+
+        var checklist = WorkPackageChecklistText(_selectedWorkPackage + 1, _showCompletedTasks);
+        if (body.text == checklist)
+            return;
+
+        body.text = checklist;
+        body.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, body.preferredHeight + 16);
     }
 
     private string HudInfoButtonText(int index)
@@ -1545,237 +1548,157 @@ public sealed class TssRuntimeUi : MonoBehaviour
         return builder.ToString();
     }
 
-    private string WorkPackageChecklistText(int workPackage)
+    private string WorkPackageChecklistText(int workPackage, bool completed)
     {
-        if (!session)
-            return "No training session.";
-
         TssWorkPackageResult result = null;
         if (workPackage == 1)
-        {
             result = new TssPhysicalWorkPackageEvaluator(session).Evaluate();
-            return ConfiguredWorkPackageChecklistText(workPackage, result)
-                ?? PhysicalWorkPackageChecklistText();
-        }
-
-        if (session.NetworkState != null)
+        else if (session.NetworkState != null)
         {
             var evaluator = new TssNetworkWorkPackageEvaluator(session.NetworkState);
-            result =
-                workPackage == 2 ? evaluator.EvaluateLayer2()
-                : workPackage == 3 ? evaluator.EvaluateLayer3()
-                : evaluator.EvaluateLayer4();
-        }
-
-        var configured = ConfiguredWorkPackageChecklistText(workPackage, result);
-        if (configured != null)
-            return configured;
-
-        if (session.NetworkState == null)
-        {
-            if (workPackage == 4)
-                return StaticWorkPackageChecklist(
-                    "Place the access point at its scenario location",
-                    "Land the AP uplink through the patch panel",
-                    "Assign the AP switchport to the required VLAN",
-                    "Configure and verify the guest wireless service"
-                );
-
-            return workPackage == 2
-                ? StaticWorkPackageChecklist(
-                    "Harden the scenario's access switches",
-                    "Build the scenario VLAN databases",
-                    "Configure the required access ports and trunks",
-                    "Save both switch configurations"
-                )
-                : StaticWorkPackageChecklist(
-                    "Harden the scenario router",
-                    "Configure inter-VLAN gateways and the provider WAN",
-                    "Verify endpoint connectivity to the provider",
-                    "Save the router configuration"
-                );
-        }
-
-        if (workPackage == 2)
-            return Layer2ChecklistText(result);
-
-        var builder = new StringBuilder();
-        var complete = 0;
-        var total = 7;
-        builder.AppendLine(TssWorkPackageTitles.Get(workPackage));
-        builder.AppendLine($"Complete: {complete}/{total}");
-        builder.AppendLine();
-
-        if (workPackage == 3)
-        {
-            AppendChecklistLine(builder, result, "Harden CN-1", "WP3.Hardening", ref complete);
-            AppendChecklistLine(
-                builder,
-                result,
-                "Configure the scenario's inter-VLAN gateways",
-                "WP3.Subinterfaces",
-                ref complete
-            );
-            AppendChecklistLine(
-                builder,
-                result,
-                "Configure the provider WAN interface",
-                "WP3.Wan",
-                ref complete
-            );
-            AppendChecklistLine(
-                builder,
-                result,
-                "Point the default route at the provider",
-                "WP3.DefaultRoute",
-                ref complete
-            );
-        }
-        else
-        {
-            AppendChecklistLine(
-                builder,
-                result,
-                "Connect the AP uplink",
-                "WP4.APUplink",
-                ref complete
-            );
-            AppendChecklistLine(
-                builder,
-                result,
-                "Place the AP switchport in the Reception VLAN",
-                "WP4.SwitchPort",
-                ref complete
-            );
-            AppendChecklistLine(
-                builder,
-                result,
-                "Configure the scenario's guest wireless settings",
-                "WP4.APConfig",
-                ref complete
-            );
-            AppendChecklistLine(
-                builder,
-                result,
-                "Associate TestLaptop over Wi-Fi",
-                "WP4.LaptopAssociation",
-                ref complete
-            );
-            AppendChecklistLine(
-                builder,
-                result,
-                "Obtain the TestLaptop DHCP lease",
-                "WP4.Dhcp",
-                ref complete
-            );
-            AppendChecklistLine(
-                builder,
-                result,
-                "Load the RedWolf page",
-                "WP4.RedWolf",
-                ref complete
-            );
-        }
-
-        var text = builder.ToString();
-        var titleEnd = text.IndexOf('\n');
-        var checklist = titleEnd < 0 ? string.Empty : text.Substring(titleEnd + 1);
-        var firstLineEnd = checklist.IndexOf('\n');
-        return firstLineEnd < 0
-            ? text
-            : $"{TssWorkPackageTitles.Get(workPackage)}\nComplete: {complete}/{total}{checklist.Substring(firstLineEnd)}";
-    }
-
-    private static string Layer2ChecklistText(TssWorkPackageResult result)
-    {
-        var builder = new StringBuilder();
-        var conditions = result?.Conditions ?? new List<TssWorkPackageCondition>();
-        var complete = conditions.Count(x => x.IsComplete);
-        builder.AppendLine(TssWorkPackageTitles.Get(2));
-        builder.AppendLine($"Complete: {complete}/{conditions.Count}");
-        builder.AppendLine();
-        foreach (var condition in conditions)
-        {
-            builder.Append(condition.IsComplete ? "[x] " : "[ ] ");
-            builder.AppendLine(condition.Label);
-            builder.AppendLine();
-        }
-        return builder.ToString();
-    }
-
-    private string ConfiguredWorkPackageChecklistText(int workPackage, TssWorkPackageResult result)
-    {
-        var configured = session?.Scenario?.networkScenario?.workPackageObjectives;
-        if (configured == null)
-            return null;
-
-        NetworkWorkPackageObjective objective = null;
-        foreach (var candidate in configured)
-        {
-            if (candidate != null && candidate.workPackage == workPackage)
+            result = workPackage switch
             {
-                objective = candidate;
-                break;
-            }
+                2 => evaluator.EvaluateLayer2(),
+                3 => evaluator.EvaluateLayer3(),
+                _ => evaluator.EvaluateLayer4(),
+            };
         }
 
-        if (objective?.groups == null || objective.groups.Length == 0)
-            return null;
+        var tasks = new StringBuilder();
+        if (!AppendConfiguredWorkPackageTasks(tasks, workPackage, result, completed))
+            AppendFallbackWorkPackageTasks(tasks, workPackage, result, completed);
 
-        var builder = new StringBuilder();
-        var complete = 0;
-        var displayed = 0;
-        var shownConditions = new HashSet<TssWorkPackageCondition>();
-        builder.AppendLine(TssWorkPackageTitles.Get(workPackage));
-        builder.AppendLine("Complete: 0/0");
-        builder.AppendLine();
+        if (tasks.Length == 0)
+            tasks.Append(completed ? "No completed tasks." : "No incomplete tasks.");
 
+        return $"<size=43><b>{TssWorkPackageTitles.Get(workPackage)}</b></size>\n\n{tasks}";
+    }
+
+    private bool AppendConfiguredWorkPackageTasks(
+        StringBuilder tasks, int workPackage, TssWorkPackageResult result, bool completed)
+    {
+        var objective = session.Scenario?.networkScenario?.workPackageObjectives?
+            .FirstOrDefault(x => x != null && x.workPackage == workPackage);
+        if (objective?.groups == null)
+            return false;
+
+        var hasGroups = false;
+        var groupedConditions = new HashSet<TssWorkPackageCondition>();
         foreach (var group in objective.groups)
         {
             if (group == null || string.IsNullOrWhiteSpace(group.heading))
                 continue;
 
+            hasGroups = true;
             var matches = MatchingConditions(result, group.conditionIdPrefixes);
-            displayed++;
-            var hasEveryRequirement = group.conditionIdPrefixes != null
-                && group.conditionIdPrefixes.Length > 0
-                && group.conditionIdPrefixes.All(prefix => !string.IsNullOrWhiteSpace(prefix)
-                    && matches.Any(x => x.Id.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)));
-            var isComplete = hasEveryRequirement && matches.All(x => x.IsComplete);
-            if (isComplete)
-                complete++;
+            groupedConditions.UnionWith(matches);
+            var missingRequirements = group.conditionIdPrefixes == null || group.conditionIdPrefixes.Length == 0
+                || group.conditionIdPrefixes.Any(prefix => string.IsNullOrWhiteSpace(prefix)
+                    || !matches.Any(x => x.Id.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)));
+            if (group.id is "player-cable-runs" or "terminations" or "access-ports" or "trunks")
+            {
+                var groupComplete = !missingRequirements && matches.All(x => x.IsComplete);
+                var additionalTasks = matches.Where(x => x.IsComplete == completed
+                    && (x.Id == "WP1.CableRuns.OtherCables"
+                        || x.Id.StartsWith("WP1.Terminations.Unscheduled.", StringComparison.OrdinalIgnoreCase))).ToList();
+                var heading = $"<b>{group.heading.Trim()}</b>";
+                if (groupComplete == completed)
+                    AppendWorkPackageTask(tasks, heading, groupComplete, completed);
+                else if (additionalTasks.Count > 0)
+                    tasks.AppendLine(heading);
 
-            builder.Append(isComplete ? "[x] " : "[ ] ");
-            builder.AppendLine(group.heading.Trim());
-            if (workPackage < 2)
+                foreach (var condition in additionalTasks)
+                    AppendWorkPackageTask(tasks, condition.Label, condition.IsComplete, completed);
+                continue;
+            }
+
+            if (!matches.Any(x => x.IsComplete == completed) && (completed || !missingRequirements))
                 continue;
 
+            tasks.AppendLine($"<b>{group.heading.Trim()}</b>");
+            tasks.Append("<indent=42>");
             foreach (var condition in matches)
-            {
-                shownConditions.Add(condition);
-                builder.AppendLine($"    {(condition.IsComplete ? "[x]" : "[ ]")} {condition.Label}");
-            }
-            if (!hasEveryRequirement)
-                builder.AppendLine("    [ ] Requirement status unavailable.");
+                AppendWorkPackageTask(tasks, condition.Label, condition.IsComplete, completed);
+            if (missingRequirements)
+                AppendWorkPackageTask(tasks, "Requirement status unavailable.", false, completed);
+            tasks.AppendLine("</indent>");
         }
 
-        if (workPackage >= 2 && result?.Conditions != null)
+        if (hasGroups && workPackage >= 2 && result != null)
         {
             foreach (var condition in result.Conditions)
-            {
-                if (shownConditions.Contains(condition))
-                    continue;
-                displayed++;
-                if (condition.IsComplete) complete++;
-                builder.AppendLine($"{(condition.IsComplete ? "[x]" : "[ ]")} {condition.Label}");
-            }
+                if (!groupedConditions.Contains(condition))
+                    AppendWorkPackageTask(tasks, condition.Label, condition.IsComplete, completed);
         }
 
-        if (displayed == 0)
-            return null;
+        return hasGroups;
+    }
 
-        builder.Replace("Complete: 0/0", $"Complete: {complete}/{displayed}");
-        return builder.ToString();
+    private static void AppendFallbackWorkPackageTasks(
+        StringBuilder tasks, int workPackage, TssWorkPackageResult result, bool completed)
+    {
+        void Add(string label, string id, bool prefix = false)
+        {
+            AppendWorkPackageTask(tasks, label, result?.IsComplete(id, prefix) == true, completed);
+        }
+
+        if (workPackage == 1)
+        {
+            AddPhysical("Place all required rack and endpoint equipment", "WP1.Placement.");
+            AddPhysical("Install all required player cable runs, including endpoint-to-wallport connections", "WP1.CableRuns.");
+            AddPhysical("Terminate all required patch-panel and wallport modules", "WP1.Terminations.");
+            return;
+        }
+
+        if (result == null)
+        {
+            var labels = workPackage switch
+            {
+                2 => new[] { "Harden the scenario's access switches", "Build the scenario VLAN databases",
+                    "Configure the required access ports and trunks", "Save both switch configurations" },
+                3 => new[] { "Harden the scenario router", "Configure inter-VLAN gateways and the provider WAN",
+                    "Verify endpoint connectivity to the provider", "Save the router configuration" },
+                _ => new[] { "Place the access point at its scenario location", "Land the AP uplink through the patch panel",
+                    "Assign the AP switchport to the required VLAN", "Configure and verify the guest wireless service" },
+            };
+            foreach (var label in labels)
+                AppendWorkPackageTask(tasks, label, false, completed);
+            return;
+        }
+
+        if (workPackage == 2)
+        {
+            foreach (var condition in result.Conditions)
+                AppendWorkPackageTask(tasks, condition.Label, condition.IsComplete, completed);
+        }
+        else if (workPackage == 3)
+        {
+            Add("Harden CN-1", "WP3.Hardening");
+            Add("Configure the scenario's inter-VLAN gateways", "WP3.Subinterfaces");
+            Add("Configure the provider WAN interface", "WP3.Wan");
+            Add("Point the default route at the provider", "WP3.DefaultRoute");
+        }
+        else
+        {
+            Add("Connect the AP uplink", "WP4.APUplink");
+            Add("Place the AP switchport in the Reception VLAN", "WP4.SwitchPort");
+            Add("Configure the scenario's guest wireless settings", "WP4.APConfig");
+            Add("Associate TestLaptop over Wi-Fi", "WP4.LaptopAssociation");
+            Add("Obtain the TestLaptop DHCP lease", "WP4.Dhcp");
+            Add("Load the RedWolf page", "WP4.RedWolf");
+        }
+
+        void AddPhysical(string label, string prefix)
+        {
+            if (result.Conditions.Any(x => x.Id.StartsWith(prefix, StringComparison.Ordinal)))
+                Add(label, prefix, true);
+        }
+    }
+
+    private static void AppendWorkPackageTask(StringBuilder tasks, string label, bool isComplete, bool completed)
+    {
+        if (isComplete == completed)
+            tasks.AppendLine($"{(isComplete ? "[x]" : "[ ]")} {label}");
     }
 
     private static List<TssWorkPackageCondition> MatchingConditions(
@@ -1800,126 +1723,6 @@ public sealed class TssRuntimeUi : MonoBehaviour
         }
 
         return matches;
-    }
-
-    private static string StaticWorkPackageChecklist(params string[] items)
-    {
-        var builder = new StringBuilder();
-        builder.AppendLine("Complete: 0/" + items.Length);
-        builder.AppendLine();
-        foreach (var item in items)
-            AppendUncheckedLine(builder, item);
-        return builder.ToString();
-    }
-
-    private string PhysicalWorkPackageChecklistText()
-    {
-        var result = new TssPhysicalWorkPackageEvaluator(session).Evaluate();
-        var builder = new StringBuilder();
-        var complete = 0;
-        var total = 0;
-        builder.AppendLine(TssWorkPackageTitles.Get(1));
-        builder.AppendLine($"Complete: {complete}/{total}");
-        builder.AppendLine();
-        if (result.Conditions.Any(x => x.Id.StartsWith("WP1.Placement.")))
-        {
-            total++;
-            AppendChecklistLine(
-                builder,
-                result,
-                "Place all required rack and endpoint equipment",
-                "WP1.Placement.",
-                ref complete,
-                prefix: true
-            );
-        }
-        if (result.Conditions.Any(x => x.Id.StartsWith("WP1.CableRuns.")))
-        {
-            total++;
-            AppendChecklistLine(
-                builder,
-                result,
-                "Install all required player cable runs, including endpoint-to-wallport connections",
-                "WP1.CableRuns.",
-                ref complete,
-                prefix: true
-            );
-        }
-        if (result.Conditions.Any(x => x.Id.StartsWith("WP1.Terminations.")))
-        {
-            total++;
-            AppendChecklistLine(
-                builder,
-                result,
-                "Terminate all required patch-panel and wallport modules",
-                "WP1.Terminations.",
-                ref complete,
-                prefix: true
-            );
-        }
-        var text = builder.ToString();
-        var titleEnd = text.IndexOf('\n');
-        var checklist = titleEnd < 0 ? string.Empty : text.Substring(titleEnd + 1);
-        var firstLineEnd = checklist.IndexOf('\n');
-        return firstLineEnd < 0
-            ? text
-            : $"{TssWorkPackageTitles.Get(1)}\nComplete: {complete}/{total}{checklist.Substring(firstLineEnd)}";
-    }
-
-    private static void AppendChecklistLine(
-        StringBuilder builder,
-        TssWorkPackageResult result,
-        string label,
-        string id,
-        ref int complete,
-        params string[] additionalIds
-    )
-    {
-        var isComplete = IsChecklistItemComplete(result, id);
-        foreach (var additionalId in additionalIds)
-            isComplete &= IsChecklistItemComplete(result, additionalId);
-
-        if (isComplete)
-            complete++;
-        builder.Append(isComplete ? "[x] " : "[ ] ");
-        builder.AppendLine(label);
-        builder.AppendLine();
-    }
-
-    private static void AppendChecklistLine(
-        StringBuilder builder,
-        TssWorkPackageResult result,
-        string label,
-        string id,
-        ref int complete,
-        bool prefix
-    )
-    {
-        var isComplete = IsChecklistItemComplete(result, id, prefix);
-        if (isComplete)
-            complete++;
-        builder.Append(isComplete ? "[x] " : "[ ] ");
-        builder.AppendLine(label);
-        builder.AppendLine();
-    }
-
-    private static void AppendUncheckedLine(StringBuilder builder, string label)
-    {
-        builder.Append("[ ] ");
-        builder.AppendLine(label);
-        builder.AppendLine();
-    }
-
-    private static bool IsChecklistItemComplete(
-        TssWorkPackageResult result,
-        string id,
-        bool prefix = false
-    )
-    {
-        if (result == null)
-            return false;
-
-        return result.IsComplete(id, prefix);
     }
 
     private void RefreshSopPanel()
@@ -2379,8 +2182,13 @@ public sealed class TssRuntimeUi : MonoBehaviour
 
         var target = shown
             ? HudRightSlidePanelShownPosition
-            : new Vector2(rect.rect.width + 60f, -101f);
+            : RightSlidePanelHiddenPosition(rect);
         rect.anchoredPosition = SmoothSlidePosition(rect.anchoredPosition, target);
+    }
+
+    private static Vector2 RightSlidePanelHiddenPosition(RectTransform rect)
+    {
+        return new Vector2(rect.rect.width + 60f, HudRightSlidePanelShownPosition.y);
     }
 
     private static Vector2 SmoothSlidePosition(Vector2 current, Vector2 target)

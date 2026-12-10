@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 public sealed class TssCableVisual : MonoBehaviour
 {
@@ -132,6 +133,8 @@ public sealed class TssCableVisual : MonoBehaviour
         connector.name = label;
         connector.transform.localScale = Vector3.one * -0.01f;
         ApplyCableColorToSphere(connector, cableMaterial);
+        foreach (var renderer in connector.GetComponentsInChildren<Renderer>(true))
+            renderer.lightProbeUsage = LightProbeUsage.BlendProbes;
         foreach (var collider in connector.GetComponentsInChildren<Collider>(true))
             collider.enabled = false;
         return connector;
@@ -209,6 +212,7 @@ public sealed class TssCableVisual : MonoBehaviour
 
         var filter = gameObject.AddComponent<MeshFilter>();
         var renderer = gameObject.AddComponent<MeshRenderer>();
+        renderer.lightProbeUsage = LightProbeUsage.BlendProbes;
         filter.sharedMesh = mesh;
         renderer.sharedMaterial = cable.visualMaterial;
         return true;
@@ -231,6 +235,7 @@ public sealed class TssCableVisual : MonoBehaviour
 
             var segment = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             segment.name = $"Segment {i + 1:00}";
+            segment.GetComponent<Renderer>().lightProbeUsage = LightProbeUsage.BlendProbes;
             segment.transform.SetParent(transform, false);
             segment.transform.position = (points[i] + points[i + 1]) * 0.5f;
             segment.transform.rotation = Quaternion.FromToRotation(
