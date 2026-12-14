@@ -436,7 +436,12 @@ public sealed class TssRuntimeUi : MonoBehaviour
         {
             _sopButton = sopBtnTransform.GetComponent<Button>();
             if (_sopButton)
-                _sopButton.onClick.AddListener(() => { TssExternalBinder.Open(); ToggleRightSlidePanel(0); });
+                _sopButton.onClick.AddListener(() =>
+                {
+                    if (!TssExternalBinder.Open())
+                        ShowHudMessage("Binder popup blocked. Allow popups for this site, then tap Binder again.", 8f);
+                    ToggleRightSlidePanel(0);
+                });
         }
 
         BuildHudAdditions();
@@ -843,13 +848,13 @@ public sealed class TssRuntimeUi : MonoBehaviour
             _playerNumberText.text = playerNumber;
     }
 
-    public void ShowHudMessage(string message)
+    public void ShowHudMessage(string message, float durationSeconds = 3f)
     {
         if (string.IsNullOrWhiteSpace(message))
             return;
 
         _statusMessage = message.Trim();
-        _statusUntil = Time.time + 3f;
+        _statusUntil = Time.time + Mathf.Max(0.5f, durationSeconds);
         RefreshHudAdditions();
     }
 

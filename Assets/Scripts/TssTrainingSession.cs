@@ -143,6 +143,9 @@ public sealed partial class TssTrainingSession : MonoBehaviour
             ? TssNetworkRunProfile.Create(profileSeed, scenario.networkScenario, StudentId)
             : null;
         TssExternalBinder.Update(scenario, NetworkProfile);
+        if (TssExternalBinder.PopupBlocked)
+            TssRuntimeUi.Instance?.ShowHudMessage(
+                "Binder popup blocked. Allow popups for this site, then tap Binder again.", 8f);
         NetworkState = NetworkProfile != null ? new TssNetworkSessionState(NetworkProfile) : null;
 
         if (scenario && scenario.inventory != null)

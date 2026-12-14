@@ -91,7 +91,7 @@ public static class TssScormBuild
         var resource = new XElement(ims + "resource", new XAttribute("identifier", "TSS2_RESOURCE"), new XAttribute("type", "webcontent"), new XAttribute(adl + "scormtype", "sco"), new XAttribute("href", "index.html"), files.Select(f => new XElement(ims + "file", new XAttribute("href", f))));
         var manifestId = moodleRelease ? "TSS2_MOODLE_RELEASE" : capstoneMoodleTest ? "TSS2_CAPSTONE_MOODLE_TEST" : archiveTest ? "TSS2_ARCHIVE_TEST" : "TSS2_SCORM_12";
         var title = moodleRelease ? "TSS2 Training Simulator" : capstoneMoodleTest ? "TSS2 CAPSTONE Moodle Grading Test" : archiveTest ? "TSS2 Attempt Archive Test" : "TSS2 Training Simulator";
-        var itemTitle = capstoneMoodleTest ? title : archiveTest ? "TSS2 - Attempt Archive Test" : "TSS2 - Evaluation Review";
+        var itemTitle = moodleRelease || capstoneMoodleTest ? title : archiveTest ? "TSS2 - Attempt Archive Test" : "TSS2 - Evaluation Review";
         var manifest = new XDocument(new XDeclaration("1.0", "utf-8", null),
             new XElement(ims + "manifest", new XAttribute("identifier", manifestId), new XAttribute("version", "1"), new XAttribute(XNamespace.Xmlns + "adlcp", adl),
                 new XElement(ims + "metadata", new XElement(ims + "schema", "ADL SCORM"), new XElement(ims + "schemaversion", "1.2")),

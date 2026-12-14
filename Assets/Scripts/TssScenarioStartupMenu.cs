@@ -99,7 +99,8 @@ public sealed class TssScenarioStartupMenu : MonoBehaviour
     private async Task ResumeAsync()
     {
         if (launching || !IsReady) return;
-        TssExternalBinder.Open();
+        if (!TssExternalBinder.Open())
+            loadStatus.text = "Opening attempt. Binder popup blocked; allow popups, then use the in-game Binder button.";
         launching = true;
         TssScenarioDefinition scenario = null;
         try
@@ -216,9 +217,11 @@ public sealed class TssScenarioStartupMenu : MonoBehaviour
             return;
         }
         launching = true;
-        TssExternalBinder.Open();
+        var binderOpened = TssExternalBinder.Open();
         validation.text = string.Empty;
-        loadStatus.text = "Loading selected scenario...";
+        loadStatus.text = binderOpened
+            ? "Loading selected scenario..."
+            : "Loading scenario. Binder popup blocked; allow popups, then use the in-game Binder button.";
         foreach (var button in buttons) button.interactable = false;
         TssScenarioDefinition selected = null;
         try
