@@ -41,11 +41,11 @@ public sealed class TssCableScheduleTabPresenter : MonoBehaviour
                 ? "CABLE RUN SCHEDULE - " + (scenarioId ?? string.Empty)
                 : content.scenarioHeading.Replace("{ScenarioId}", scenarioId ?? string.Empty);
 
-        if (content != null && !string.IsNullOrWhiteSpace(content.introParagraph))
+        var intro = transform.Find("IntroParagraph")?.GetComponent<Text>();
+        if (intro)
         {
-            var intro = transform.Find("IntroParagraph")?.GetComponent<Text>();
-            if (intro)
-                intro.text = content.introParagraph;
+            intro.text = content?.introParagraph ?? string.Empty;
+            intro.gameObject.SetActive(!string.IsNullOrWhiteSpace(intro.text));
         }
 
         if (scenarioRows != null && scenarioRows.Length > 0 && tableContent && rowTemplate)

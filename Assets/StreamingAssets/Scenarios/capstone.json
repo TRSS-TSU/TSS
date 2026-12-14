@@ -1409,8 +1409,7 @@
     },
     "cableSchedule": {
       "sectionTitle": "Cable Schedule",
-      "scenarioHeading": "CABLE RUN SCHEDULE - {ScenarioId}",
-      "introParagraph": "Port numbers below show one example. Any available wallport and its paired patch-panel port may complete a required device path. For the inter-closet link, use one crossover patch cord on either side and one straight-through patch cord on the other. All other player cables are straight-through."
+      "scenarioHeading": "CABLE RUN SCHEDULE - {ScenarioId}"
     },
     "circuitLetter": {
       "sectionTitle": "Circuit Letter",
