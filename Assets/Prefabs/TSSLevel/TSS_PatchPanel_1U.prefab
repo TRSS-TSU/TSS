@@ -68142,6 +68142,14 @@ PrefabInstance:
       propertyPath: m_Name
       value: Device Name Plaque
       objectReference: {fileID: 0}
+    - target: {fileID: 2742634849067122029, guid: 8b95d3209d98e144ebaa2e257eb5783e, type: 3}
+      propertyPath: m_fontSize
+      value: 1.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 2742634849067122029, guid: 8b95d3209d98e144ebaa2e257eb5783e, type: 3}
+      propertyPath: m_fontSizeBase
+      value: 1.2
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
