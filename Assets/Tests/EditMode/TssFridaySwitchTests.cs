@@ -65,7 +65,7 @@ public sealed class TssFridaySwitchTests
     }
 
     [Test]
-    public void AccessPortAssessmentRequiresPortFast()
+    public void AccessPortAssessmentDoesNotRequirePortFast()
     {
         var config = new NetworkScenarioConfig
         {
@@ -76,7 +76,7 @@ public sealed class TssFridaySwitchTests
         var port = new NetworkInterfaceState { Name = "Fa0/2", AdminUp = true, CarrierUp = true, AccessVlan = state.Profile.ManagementVlan };
         sw.Interfaces[port.Name] = port;
         var assessor = new TssNetworkWorkPackageEvaluator(state);
-        Assert.IsFalse(assessor.EvaluateLayer2().IsComplete("WP2.Access:AN-1:Fa0/2"));
+        Assert.IsTrue(assessor.EvaluateLayer2().IsComplete("WP2.Access:AN-1:Fa0/2"));
         port.SpanningTreePortFast = true;
         Assert.IsTrue(assessor.EvaluateLayer2().IsComplete("WP2.Access:AN-1:Fa0/2"));
     }

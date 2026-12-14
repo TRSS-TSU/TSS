@@ -213,7 +213,7 @@ public static class TssMainSceneBuilder
         var rotation = oldDoor.transform.rotation;
         float height = oldDoor.bounds.size.y;
         GameObject model;
-        var preview = EditorSceneManager.OpenPreviewScene("Assets/Scenes/TSS.unity");
+        var preview = EditorSceneManager.OpenPreviewScene("Assets/TSS.unity");
         try
         {
             var source = preview.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<Transform>(true))

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TSS2 · Attempt archive</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui;background:#0c1420;color:#e3edf8}body{margin:0}header,main{max-width:1320px;margin:auto;padding:26px}header{border-bottom:1px solid #283549}h1{margin:4px 0;font-size:30px}p{color:#a5b7ca;line-height:1.6}.tag{font-size:12px;color:#6de1bd;letter-spacing:2px}button,select{font:inherit;border:1px solid #354965;border-radius:7px;background:#17273b;color:#e3edf8;padding:9px 14px;cursor:pointer}button:hover{background:#25415e}.toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.table{overflow:auto;margin:24px 0;border:1px solid #283549;border-radius:10px}table{border-collapse:collapse;width:100%;text-align:left;white-space:nowrap}th,td{padding:14px;border-bottom:1px solid #283549}th{font-size:13px;color:#9fb4cc;background:#122034}tbody tr:hover{background:#142338}.pass{color:#6de1bd}.fail{color:#ffbc82}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;font-size:14px}#message{color:#a5b7ca}small{color:#a5b7ca}
+td{vertical-align:top}.task-table{white-space:normal;min-width:800px}.task-title{display:block;min-width:200px}.task-description{min-width:260px;max-width:500px;line-height:1.55;color:#b5c7db}.critical{display:block;color:#ffbc82;font-size:12px;margin-top:6px}.device{margin:14px 0;border:1px solid #354965;border-radius:8px;padding:14px}.device>summary{font-weight:600;cursor:pointer}.config-section{margin-top:14px}.config-section>summary{padding:10px;background:#192a40;border-radius:5px;cursor:pointer}.reference{color:#a5b7ca;font-size:14px;margin:10px 0}pre{white-space:pre;overflow-x:auto;overflow-wrap:normal;tab-size:4;padding:16px;background:#09121e;border:1px solid #26364b;border-radius:7px;font-family:Consolas,"Courier New",monospace}.error-line{color:#ff7d8b}
+
+*{box-sizing:border-box}body{height:100dvh;overflow:hidden;display:flex;flex-direction:column}body>header{max-width:none;width:100%;margin:0;padding:20px 28px;background:#101c2c}body>header h1{font-size:26px}body>header p{margin:8px 0 0;font-size:14px}body>header br{display:none}.workspace{display:grid;grid-template-columns:340px minmax(0,1fr);flex:1;min-height:0;width:100%;max-width:none;margin:0;padding:0}.attempt-sidebar{overflow-y:auto;padding:24px 18px;border-right:1px solid #283549;background:#0e1928}.attempt-sidebar h2{margin:0 0 18px;font-size:21px}.attempt-sidebar .toolbar{gap:8px}.attempt-sidebar select{max-width:100px}.attempt-sidebar button{font-size:14px}.attempt-list{display:flex;flex-direction:column;gap:12px}.attempt-card{display:block;width:100%;text-align:left;padding:15px;border:1px solid #2d3e55;border-radius:10px;background:#132136}.attempt-card:hover{background:#1c304a}.attempt-card[aria-pressed=true]{border-color:#6de1bd;background:#1a3743;box-shadow:inset 3px 0 #6de1bd}.attempt-card:focus-visible{outline:2px solid #6de1bd;outline-offset:3px}.card-top{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}.card-top strong{line-height:1.4;overflow-wrap:anywhere}.badge{white-space:nowrap;font-weight:600}.card-scenario{margin:9px 0;color:#c3d3e4;font-size:13px}.attempt-card small{display:block;font-size:12px;line-height:1.6}.card-reference{margin-top:6px}.results-pane{overflow-y:auto;min-width:0;padding:26px 30px;background:#0c1420}.result-header{max-width:none;margin:0;padding:0 0 18px;border-bottom:1px solid #283549}.result-header h2{margin:8px 0 0}.empty-state{display:grid;place-items:center;min-height:65vh;text-align:center;color:#a5b7ca;font-size:19px;line-height:1.7;padding:36px}.empty-state[hidden]{display:none}.task-table{min-width:760px}.task-title{min-width:175px}.task-description{min-width:240px}#more{margin-top:16px;width:100%}#message{font-size:13px;margin:16px 0}article[hidden]{display:none}@media(min-width:1700px){.workspace{grid-template-columns:380px minmax(0,1fr)}.results-pane{padding:30px 42px}}@media(max-width:760px){body{height:auto;min-height:100dvh;overflow:auto}body>header{padding:20px}.workspace{grid-template-columns:1fr;display:block}.attempt-sidebar{max-height:38vh;border-right:0;border-bottom:1px solid #283549}.results-pane{min-height:60vh;padding:20px}.empty-state{min-height:35vh}}
+</style></head><body><header><div class="tag">TSS2 / INSTRUCTOR TOOLS</div><h1>Attempt archive</h1><p>Review submitted attempts, task scores, and network device configurations.<br>Records are client-reported. Moodle remains the authoritative grade record.</p></header>
+<main class="workspace"><aside class="attempt-sidebar" aria-label="Attempt list"><h2>Attempts</h2><div class="toolbar"><label>Environment <select id="environment"><option value="test">Test</option><option value="">All</option></select></label><button id="refresh">Refresh</button></div><p id="message" role="status" aria-live="polite"></p><div id="rows" class="attempt-list"></div><button id="more" hidden>Load older attempts</button><p><small>Times use your local timezone. Test submissions are kept separate from production records.</small></p></aside><section class="results-pane" aria-label="Selected attempt results"><div id="empty" class="empty-state">Select an attempt on the left to review its results and device configurations.</div><article id="detail" hidden><header class="result-header"><div class="tag">ATTEMPT RESULTS</div><h2 id="title">Attempt detail</h2></header><div id="summary"></div></article></section></main>
+<script>
+const $=id=>document.getElementById(id);let before='',selected=null,busy=false,selectedId=null,selectionEpoch=0;
+// Task titles follow the versioned capstone rubric; descriptions explain its evaluated requirements.
+const taskCatalog={"block4-capstone@1.0":{
+"B4.1.1":["Rack first-floor equipment","Install the required first-floor equipment in its assigned Rack01 positions."],
+"B4.1.2":["Rack second-floor equipment","Install the required second-floor equipment in its assigned Rack02 positions."],
+"B4.1.3":["Place end-user PCs and printers","Place each required PC and printer at its assigned scenario station."],
+"B4.1.4":["Establish the inter-floor link","Complete the required connection between the first-floor and second-floor network closets."],
+"B4.1.5":["Complete first-floor cabling and terminations","Connect first-floor equipment using the assigned cable types, ports, and correct terminations."],
+"B4.1.6":["Complete second-floor cabling and terminations","Connect second-floor equipment using the assigned cable types, ports, and correct terminations."],
+"B4.2.1":["Harden all scenario switches","Apply the assigned switch security settings, including credentials, login controls, password encryption, domain lookup, and login banner as required."],
+"B4.2.2":["Create and name required switch VLANs","Create the required VLANs and assign their specified names on the appropriate switches."],
+"B4.2.3":["Configure inter-switch trunks","Configure the assigned trunk interfaces, including trunk mode, native VLAN, and allowed VLANs."],
+"B4.2.4":["Assign first-floor access VLANs","Configure the assigned AN-1 access ports and place them in the required VLANs."],
+"B4.2.5":["Assign second-floor access VLANs","Configure the assigned AN-2 access ports and place them in the required VLANs."],
+"B4.3.1":["Harden the scenario router","Apply the assigned router security settings, including credentials, login controls, password encryption, domain lookup, and login banner as required."],
+"B4.3.2":["Configure router parent and subinterfaces","Configure the router parent interface and required VLAN subinterfaces with their assigned encapsulation and gateway addresses."],
+"B4.3.3":["Configure the customer WAN address and mask","Apply the assigned customer WAN IP address and subnet mask to the router WAN interface."],
+"B4.3.4":["Configure the provider default route","Configure a default route through the provider next-hop address specified by the scenario."],
+"B4.4.1":["Place the access point at its scenario station","Install the wireless access point at the station assigned by the scenario."],
+"B4.4.2":["Configure assigned wireless settings","Apply the assigned access-point wireless and management settings for the current training run."],
+"B4.4.3":["Disable WPS and change administrator password","Disable Wi-Fi Protected Setup and replace the access point's administrator password with the assigned value."]
+}};
+function describeTask(report,task){const entry=(taskCatalog[report.rubricId+'@'+report.rubricVersion]||{})[task.id];return {title:task.title||(entry&&entry[0])||task.id,description:task.description||(entry&&entry[1])||'Description unavailable for this rubric version.'};}
+// Remove Unity formatting before decoding escaped commands. All output uses textContent, never HTML.
+function configurationSections(value){const sections=[];let current={title:'Configuration',lines:[]};
+for(const raw of String(value||'').replace(/\r\n?/g,'\n').split('\n')){
+ const error=/<color\s*=\s*["']?#ff4d4d(?:["']?\s*)>/i.test(raw);
+ const text=raw.replace(/<\/?(?:color|size|b|i|u|s|mark|font|material|align|indent|line-height|cspace|mspace|voffset)\b[^>]*>/gi,'').replace(/&(amp|lt|gt|quot|apos);/g,(_,name)=>({amp:'&',lt:'<',gt:'>',quot:'"',apos:"'"})[name]);
+ const heading=text.match(/^=====\s+(.+?)\s+=====$/);
+ if(heading){if(current.lines.some(line=>line.text.trim()))sections.push(current);current={title:heading[1],lines:[]};}else current.lines.push({text,error});
+}if(current.lines.some(line=>line.text.trim()))sections.push(current);return sections;}
+const commandTitles={'SHOW RUNNING-CONFIG':'Running configuration','SHOW STARTUP-CONFIG':'Startup configuration','SHOW IP INTERFACE BRIEF':'IP interface summary','SHOW VLAN BRIEF':'VLAN summary','SHOW INTERFACES TRUNK':'Trunk interfaces','SHOW IP ROUTE':'Routing table','UNMET REQUIREMENTS':'Unmet requirements'};
+async function get(url){const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error('Unable to load records ('+r.status+').');return r.json();}
+function cell(row,value,cls){const td=document.createElement('td');td.textContent=value??'—';if(cls)td.className=cls;row.append(td);return td;}
+function highlightSelection(){for(const card of $('rows').children)card.setAttribute('aria-pressed',String(card.dataset.id===String(selectedId)));}
+function clearSelection(){selectedId=null;selectionEpoch++;highlightSelection();$('detail').hidden=true;$('empty').hidden=false;$('empty').textContent='Select an attempt on the left to review its results and device configurations.';}
+async function load(reset=true){if(busy)return;busy=true;$('environment').disabled=true;$('refresh').disabled=true;$('message').textContent='Loading attempts...';try{if(reset){before='';$('rows').replaceChildren();}const records=await get('attempts?environment='+encodeURIComponent($('environment').value)+(before?'&before='+before:''));for(const a of records){const card=document.createElement('button');card.type='button';card.className='attempt-card';card.dataset.id=a.id;card.setAttribute('aria-pressed',String(a.id===selectedId));const top=document.createElement('div');top.className='card-top';const learner=document.createElement('strong');learner.textContent=a.learnerName||a.learnerId;const badge=document.createElement('span');badge.className=a.passed==null?'badge':a.passed?'badge pass':'badge fail';badge.textContent=a.score==null?'Unscored':a.score+'/100';top.append(learner,badge);const scenario=document.createElement('div');scenario.className='card-scenario';scenario.textContent=a.scenario+(a.correctionWorkflow?' | '+(a.correctionId?'Correction '+(a.correctionScore??'unscored'):'No correction submitted')+' | Progression '+(a.progression?'unlocked':'locked'):' | '+(a.passed==null?'Unscored':a.passed?'PASS':'FAIL'));const date=document.createElement('small');date.textContent=new Date(a.receivedAt).toLocaleString();const reference=document.createElement('small');reference.className='card-reference';reference.textContent='Run '+a.attemptId.slice(0,8).toUpperCase()+' | Moodle: '+(a.lmsSubmitted?'submitted':'not confirmed');card.append(top,scenario,date,reference);card.onclick=()=>open(a);$('rows').append(card);}if(records.length)before=records.at(-1).cursor;$('more').hidden=records.length<100;$('message').textContent=$('rows').children.length+' sessions';if(reset&&selectedId!=null){const current=records.find(a=>a.id===selectedId);if(current)open(current);}}catch(e){$('message').textContent=e.message;}finally{busy=false;$('environment').disabled=false;$('refresh').disabled=false;}}
+function renderComparison(first,final,progression){
+ const summary=$('summary'), status=document.createElement('p');
+ status.textContent=(final?'Correction '+(final.hasScore?final.score+'/100':'unscored'):'No correction submitted')+' · Progression '+(progression?'unlocked':'locked');
+ summary.append(status);
+ if(!final)return;
+ const changed=document.createElement('input'), filter=document.createElement('label');
+ changed.type='checkbox';filter.append(changed,' Only show changes');summary.append(filter);
+ const table=document.createElement('table'),header=document.createElement('tr');
+ for(const text of ['Rubric task','Critical','Initial','Correction']){
+  const th=document.createElement('th');th.textContent=text;header.append(th);
+ }
+ table.append(header);
+ const initialTasks=new Map((first.tasks||[]).map(task=>[task.id,task]));
+ const finalTasks=new Map((final.tasks||[]).map(task=>[task.id,task]));
+ const unchanged=[];
+ const outcome=task=>task?task.feedbackState.replaceAll('_',' ')+' · '+task.pointsEarned+'/'+task.pointsPossible:'Absent';
+ for(const id of new Set([...initialTasks.keys(),...finalTasks.keys()])){
+  const a=initialTasks.get(id),b=finalTasks.get(id),row=document.createElement('tr');
+  cell(row,describeTask(a?first:final,a||b).title);
+  cell(row,a?.critical||b?.critical?'Critical':'');
+  cell(row,outcome(a),a?.isComplete?'pass':'fail');
+  cell(row,outcome(b),b?.isComplete?'pass':'fail');
+  if(outcome(a)===outcome(b)&&a?.critical===b?.critical) unchanged.push(row);
+  table.append(row);
+ }
+ summary.append(table);
+ const devices=report=>new Map((report.devices||[]).filter(d=>['Router','Switch'].includes(d.category)&&d.installed).map(d=>[d.key,d]));
+ const initial=devices(first),corrected=devices(final);
+ for(const key of new Set([...initial.keys(),...corrected.keys()])){
+  const a=initial.get(key),b=corrected.get(key),details=document.createElement('details'),title=document.createElement('summary');
+  details.className='device';title.textContent=(a||b).label||key;
+  if(!a||!b)title.textContent+=a?' · Initial only':' · Correction only';
+  details.append(title);
+  const comparison=document.createElement('div');
+  comparison.style.display='grid';comparison.style.gridTemplateColumns='minmax(0,1fr) minmax(0,1fr)';comparison.style.gap='1rem';
+  const lines=device=>configurationSections(device?.configuration||device?.stateMessage).flatMap(section=>[section.title,...section.lines.map(line=>line.text)]);
+  const before=lines(a),after=lines(b);
+  for(const [label,source,other,color] of [['Initial',before,after,'#fda4af'],['Correction',after,before,'#86efac']]){
+   const column=document.createElement('div'),heading=document.createElement('h4'),pre=document.createElement('pre');
+   heading.textContent=label;column.append(heading,pre);
+   if(!source.length)pre.textContent='No configuration recorded.';
+   const counts=new Map();
+   for(const line of other)counts.set(line,(counts.get(line)||0)+1);
+   for(const line of source){
+    const span=document.createElement('span'),count=counts.get(line)||0;
+    span.textContent=line+'\n';
+    if(count)counts.set(line,count-1);
+    else span.style.color=color;
+    pre.append(span);
+   }
+   comparison.append(column);
+  }
+  if(a&&b&&before.join('\n')===after.join('\n'))unchanged.push(details);
+  details.append(comparison);summary.append(details);
+ }
+ changed.onchange=()=>{for(const element of unchanged)element.hidden=changed.checked;};
+}
+async function open(a){const epoch=++selectionEpoch;selectedId=a.id;highlightSelection();$('empty').hidden=false;$('empty').textContent='Loading selected attempt...';$('detail').hidden=true;try{const [response,correction]=await Promise.all([get('attempts/'+a.id),a.correctionId?get('attempts/'+a.correctionId):null]);if(epoch!==selectionEpoch)return;selected=response;$('title').textContent='Attempt '+a.attemptId.slice(0,8).toUpperCase();$('summary').replaceChildren();const r=selected.payload.report;
+const info=document.createElement('p');info.textContent=(a.learnerName||a.learnerId)+' · '+a.scenario+' · '+(r.hasScore?r.score+'/100 · '+(r.passed?'PASS':'FAIL'):'Unscored')+' · Moodle: '+(selected.lmsSubmitted?'reported submitted':'not confirmed');$('summary').append(info);
+if(a.correctionWorkflow) renderComparison(r,correction?.payload.report,a.progression);
+if(!correction&&(r.tasks||[]).length){const container=document.createElement('div');container.className='table';const table=document.createElement('table');table.className='task-table';const head=document.createElement('tr');for(const text of ['Task','Description','Result','Points']){const th=document.createElement('th');th.textContent=text;head.append(th);}table.append(head);for(const t of r.tasks){const row=document.createElement('tr'),description=describeTask(r,t);const taskCell=cell(row,'');const title=document.createElement('strong');title.className='task-title';title.textContent=t.id+' - '+description.title;taskCell.append(title);if(t.critical){const critical=document.createElement('span');critical.className='critical';critical.textContent='Critical task';taskCell.append(critical);}cell(row,description.description,'task-description');cell(row,String(t.feedbackState||'unknown').replaceAll('_',' '),t.isComplete?'pass':'fail');cell(row,t.pointsEarned+' / '+t.pointsPossible);table.append(row);}container.append(table);$('summary').append(container);}
+if(!correction){const heading=document.createElement('h3');heading.textContent='Device configurations';$('summary').append(heading);
+for(const d of r.devices||[]){const section=document.createElement('details'),title=document.createElement('summary');section.className='device';title.textContent=d.label||d.key;section.append(title);if(d.startingConfiguration){const note=document.createElement('p');note.className='reference';note.textContent='Starting configuration - no terminal changes recorded.';section.append(note);}
+const groups=configurationSections(d.configuration||d.stateMessage);for(const group of groups){const part=document.createElement('details'),label=document.createElement('summary'),pre=document.createElement('pre');part.className='config-section';label.textContent=commandTitles[group.title]||group.title;part.append(label);for(const line of group.lines){if(line.text.startsWith('Saved reference:')){const note=document.createElement('p');note.className='reference';note.textContent=line.text;part.append(note);}else{const span=document.createElement('span');span.textContent=line.text+'\n';if(line.error)span.className='error-line';pre.append(span);}}part.append(pre);section.append(part);}if(!groups.length){const note=document.createElement('p');note.textContent='No configuration was recorded for this device.';section.append(note);}$('summary').append(section);}}$('empty').hidden=true;$('detail').hidden=false;document.querySelector('.results-pane').scrollTop=0;}catch(e){if(epoch!==selectionEpoch)return;$('empty').textContent=e.message;}}
+$('refresh').onclick=()=>load();$('environment').onchange=()=>{clearSelection();load();};$('more').onclick=()=>load(false);load();
+</script></body></html>

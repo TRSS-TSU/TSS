@@ -22,7 +22,7 @@ public static class TssMenuRoomBuilder
         var original = SceneManager.GetActiveScene();
         if (string.IsNullOrEmpty(original.path)) original = EditorSceneManager.OpenScene("Assets/Scenes/MainMenu.unity", OpenSceneMode.Single);
         if (original.isDirty) throw new InvalidOperationException("Save the open scene before rebuilding the orientation room.");
-        var source = EditorSceneManager.OpenScene("Assets/Scenes/TSS.unity", OpenSceneMode.Additive);
+        var source = EditorSceneManager.OpenScene("Assets/TSS.unity", OpenSceneMode.Additive);
         var sourcePlayer = source.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<ThirdPersonController>(true)).First();
         var playerGroup = UnityEngine.Object.Instantiate(sourcePlayer.transform.parent.gameObject);
         playerGroup.name = "01 Player and Cameras";

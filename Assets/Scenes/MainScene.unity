@@ -6966,7 +6966,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: TSS.Runtime::TssMainSceneFirstPerson
   room: {fileID: 1028824869}
   eye: {fileID: 492379936}
-  walkSpeed: 3.5
+  walkSpeed: 4.5
   sprintMultiplier: 2
   lookSensitivity: 0.12
 --- !u!143 &135785144

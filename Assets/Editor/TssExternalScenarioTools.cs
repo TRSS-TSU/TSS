@@ -24,7 +24,7 @@ public static class TssExternalScenarioTools
         Undo.RecordObject(catalog, "Rebuild scenario catalog");
         catalog.equipment = AssetDatabase.FindAssets("t:EquipmentDefinition").Select(id => AssetDatabase.LoadAssetAtPath<EquipmentDefinition>(AssetDatabase.GUIDToAssetPath(id))).OrderBy(x => x.equipmentId).ToArray();
         catalog.cables = AssetDatabase.FindAssets("t:TssCableDefinition").Select(id => AssetDatabase.LoadAssetAtPath<TssCableDefinition>(AssetDatabase.GUIDToAssetPath(id))).OrderBy(x => x.cableId).ToArray();
-        var preview = EditorSceneManager.OpenPreviewScene("Assets/Scenes/TSS.unity");
+        var preview = EditorSceneManager.OpenPreviewScene("Assets/TSS.unity");
         try
         {
             var roots = preview.GetRootGameObjects();

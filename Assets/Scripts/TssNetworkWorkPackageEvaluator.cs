@@ -87,22 +87,25 @@ public sealed class TssNetworkWorkPackageEvaluator
 
     public TssWorkPackageResult EvaluateLayer3()
     {
-        if (_state == null) return new TssWorkPackageResult();
         var result = new TssWorkPackageResult();
-        var router = Find(_state.Profile?.RouterRole);
-        if (router == null) { result.Add("WP3.Router", "Router configuration is unavailable."); return result; }
-        CheckHardening(router, "WP3.Hardening", result, _state.Profile?.ExpectedHostname(_state.Profile.RouterRole));
+        var profile = _state?.Profile;
+        if (profile == null) return result;
+        var router = Find(profile.RouterRole);
+        CheckHardening(router, "WP3.Hardening", result, profile.ExpectedHostname(profile.RouterRole));
         CheckRouterInterfaces(router, result);
-        CheckSaved(router, "WP3.Save", _state.Profile.RouterRole, result);
+        CheckSaved(router, "WP3.Save", profile.RouterRole, result);
         var hasDefault = false;
-        foreach (var route in router.Routes)
-            result.Invalid(route.Network == "0.0.0.0" && route.Mask == "0.0.0.0" && route.NextHop != _state.Profile.WanProviderAddress && _state.Profile.RequireDefaultRoute,
-                router, "", "ip route " + route.Network + " " + route.Mask + " " + route.NextHop);
-        foreach (var route in router.Routes)
-            if (route.Network == "0.0.0.0" && route.Mask == "0.0.0.0" && route.NextHop == _state.Profile.WanProviderAddress) { hasDefault = true; break; }
-        if (_state.Profile.RequireDefaultRoute)
+        foreach (var route in router?.Routes.AsEnumerable() ?? Enumerable.Empty<NetworkRouteState>())
         {
-            if (router.Routes.Count > 0) result.Attempt("WP3.DefaultRoute");
+            if (route.Network != "0.0.0.0" || route.Mask != "0.0.0.0") continue;
+            var correct = route.NextHop == profile.WanProviderAddress;
+            hasDefault |= correct;
+            result.Invalid(!correct && profile.RequireDefaultRoute, router, "",
+                "ip route " + route.Network + " " + route.Mask + " " + route.NextHop);
+        }
+        if (profile.RequireDefaultRoute)
+        {
+            if (router?.Routes.Count > 0) result.Attempt("WP3.DefaultRoute");
             if (hasDefault) result.Pass("WP3.DefaultRoute", "Default route points to the provider.");
             else result.Add("WP3.DefaultRoute", "Provider routing is incomplete.");
         }
@@ -152,13 +155,6 @@ public sealed class TssNetworkWorkPackageEvaluator
 
     private void CheckSwitch(NetworkDeviceState device, string name, TssWorkPackageResult result)
     {
-        if (device == null)
-        {
-            CheckHardening(null, "WP2." + name + ".Hardening", result, _state.Profile?.ExpectedHostname(name));
-            CheckManagementSvi(null, name, result);
-            return;
-        }
-
         CheckHardening(device, "WP2." + name + ".Hardening", result, _state.Profile?.ExpectedHostname(name));
         CheckManagementSvi(device, name, result);
         CheckSaved(device, "WP2." + name + ".Save", name, result);
@@ -279,8 +275,7 @@ public sealed class TssNetworkWorkPackageEvaluator
             if (device == null || !device.Interfaces.TryGetValue(required.interfaceName, out var port) || (result.Invalid(port.IsTrunk, device, port.Name, "switchport mode")
                     | result.Invalid(!device.IsInterfaceOperational(port), device, port.Name, "@status")
                     | result.Invalid(!port.AdminUp, device, port.Name, "shutdown")
-                    | result.Invalid(port.AccessVlan != VlanFor(required), device, port.Name, "switchport access vlan")
-                    | result.Invalid(!port.SpanningTreePortFast, device, port.Name, "spanning-tree portfast")))
+                    | result.Invalid(port.AccessVlan != VlanFor(required), device, port.Name, "switchport access vlan")))
                 result.Add(id, required.deviceRole + " " + required.interfaceName + " access port is incomplete.");
             else result.Pass(id, required.deviceRole + " " + required.interfaceName + " access port is correct.");
         }
@@ -332,22 +327,23 @@ public sealed class TssNetworkWorkPackageEvaluator
 
     private void CheckRouterInterfaces(NetworkDeviceState router, TssWorkPackageResult result)
     {
-        if (router.Interfaces.ContainsKey(_state.Profile.RouterParentInterface))
+        if (router?.Interfaces.ContainsKey(_state.Profile.RouterParentInterface) == true)
             result.Attempt("WP3.Subinterfaces");
-        if (router.Interfaces.ContainsKey(_state.Profile.RouterWanInterface))
+        if (router?.Interfaces.ContainsKey(_state.Profile.RouterWanInterface) == true)
             result.Attempt("WP3.Wan");
         if (!HasInterface(router, _state.Profile.RouterParentInterface, false, null, null) || !string.IsNullOrWhiteSpace(router.Interfaces[_state.Profile.RouterParentInterface].Address)) result.Add("WP3.ParentInterface", "Router parent interface is incomplete.");
         else result.Pass("WP3.ParentInterface", "Router parent interface is correct.");
+        var interfaces = router?.Interfaces.Values.AsEnumerable() ?? Enumerable.Empty<NetworkInterfaceState>();
         foreach (var requirement in _state.Profile.RouterSubinterfaceRequirements)
         {
             var vlan = _state.Profile.VlanId(requirement.vlanName);
             var address = _state.Profile.NetworkAddress(requirement.networkName, requirement.addressSuffix);
             var found = false;
-            foreach (var iface in router.Interfaces.Values) if (iface.Name.StartsWith(_state.Profile.RouterParentInterface + ".", StringComparison.OrdinalIgnoreCase) && iface.Dot1qVlan == vlan && iface.Address == address && iface.Mask == requirement.mask && router.IsInterfaceOperational(iface)) { found = true; break; }
+            foreach (var iface in interfaces) if (iface.Name.StartsWith(_state.Profile.RouterParentInterface + ".", StringComparison.OrdinalIgnoreCase) && iface.Dot1qVlan == vlan && iface.Address == address && iface.Mask == requirement.mask && router.IsInterfaceOperational(iface)) { found = true; break; }
             if (!found) result.Add("WP3.Subinterfaces", "Router subinterfaces are incomplete.");
             else result.Pass("WP3.Subinterfaces", "Router subinterface is correct.");
         }
-        foreach (var iface in router.Interfaces.Values)
+        foreach (var iface in interfaces)
         {
             var isParent = string.Equals(iface.Name, _state.Profile.RouterParentInterface, StringComparison.OrdinalIgnoreCase);
             var isWan = string.Equals(iface.Name, _state.Profile.RouterWanInterface, StringComparison.OrdinalIgnoreCase);
@@ -370,8 +366,8 @@ public sealed class TssNetworkWorkPackageEvaluator
 
     private void CheckSaved(NetworkDeviceState device, string id, string name, TssWorkPackageResult result)
     {
-        if (!_state.Profile.RequireSave) return;
-        if (device.StartupSnapshot == null) result.Add(id, name + " has not been saved.");
+        if (_state.Profile?.RequireSave != true) return;
+        if (device?.StartupSnapshot == null) result.Add(id, name + " has not been saved.");
         else if (TssCliCommandProcessor.BuildRunningConfig(device, false) != TssCliCommandProcessor.BuildRunningConfig(device.StartupSnapshot, false))
             result.Add(id, name + " running configuration has changes that have not been saved.");
         else result.Pass(id, name + " current configuration is saved.");
@@ -379,7 +375,7 @@ public sealed class TssNetworkWorkPackageEvaluator
 
     private bool HasInterface(NetworkDeviceState device, string name, bool trunk, string address, string mask)
     {
-        if (!device.Interfaces.TryGetValue(name, out var iface) || !device.IsInterfaceOperational(iface) || iface.IsTrunk != trunk) return false;
+        if (device == null || !device.Interfaces.TryGetValue(name, out var iface) || !device.IsInterfaceOperational(iface) || iface.IsTrunk != trunk) return false;
         return address == null || (iface.Address == address && iface.Mask == mask);
     }
 

@@ -175,7 +175,10 @@ public sealed class TssCliCommandProcessor
         selection = selection.Trim();
         if (selection.StartsWith("range ", StringComparison.OrdinalIgnoreCase))
         {
-            var range = selection.Substring(6).Split('-').Select(value => value.Trim()).ToArray(); if (range.Length != 2 || !TryPort(range[0], out var first) || !TryPort(range[1], out var last) || first > last) return Invalid(d);
+            var range = selection.Substring(6).Split('-').Select(value => value.Trim()).ToArray();
+            if (range.Length != 2) return Invalid(d);
+            if (!range[1].Contains('/')) range[1] = "Fa0/" + range[1];
+            if (!TryPort(range[0], out var first) || !TryPort(range[1], out var last) || first > last) return Invalid(d);
             for (var i = first; i <= last; i++) names.Add("Fa0/" + i);
         }
         else if (d.Category == EquipmentCategory.Switch && selection.StartsWith("Vlan", StringComparison.OrdinalIgnoreCase)

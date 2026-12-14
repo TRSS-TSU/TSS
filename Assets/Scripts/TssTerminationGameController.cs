@@ -27,7 +27,12 @@ public sealed class TssTerminationGameController : MonoBehaviour
             return false;
 
         _procedureInstance = Instantiate(prefab);
-        _procedureInstance.Bind(sourceEndpoint, availablePorts, CloseProcedure);
+        if (!_procedureInstance.Bind(sourceEndpoint, availablePorts, CloseProcedure))
+        {
+            Destroy(_procedureInstance.gameObject);
+            _procedureInstance = null;
+            return false;
+        }
         _isOpen = true;
         TssRuntimeUi.Instance?.PushExternalGameplayLock(this);
         return true;

@@ -36,6 +36,8 @@ public sealed class TssScormItem
 public sealed class TssScormTask
 {
     public string id, objectiveId, feedbackState;
+    public string title;
+    public string[] remaining;
     public bool isComplete, critical;
     public double pointsEarned, pointsPossible;
     public int correctCount, requiredCount;
@@ -64,6 +66,8 @@ public sealed class TssScormReport
     public string[] criticalFailures = Array.Empty<string>();
     public List<TssScormTask> tasks = new();
     public string attemptId;
+    public string sessionId, submissionStage, submittedAt, scenarioRevision;
+    public bool progression;
     public string scenarioId;
     public string applicationVersion;
     public int profileSeed;
@@ -109,6 +113,7 @@ public sealed class TssScormReport
             foreach (var task in rubric.Tasks)
                 report.tasks.Add(new TssScormTask {
                     id = "B4." + task.Id, objectiveId = "WP" + task.WorkPackage, feedbackState = task.State,
+                    title = task.Title, remaining = task.Evidence.Where(e => !e.Correct).Select(e => e.Label).ToArray(),
                     isComplete = task.IsCorrect, critical = task.Critical, pointsEarned = task.Earned, pointsPossible = task.Maximum,
                     correctCount = task.CorrectCount, requiredCount = task.Evidence.Count
                 });

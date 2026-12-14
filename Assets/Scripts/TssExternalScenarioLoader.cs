@@ -34,7 +34,8 @@ public sealed class TssExternalScenarioLoader
         if (manifest == null) await LoadManifestAsync();
         var entry = manifest.scenarios.SingleOrDefault(x => x.scenarioId == scenarioId);
         if (entry == null) throw new InvalidDataException("Scenario is not in the valid manifest: " + scenarioId);
-        var data = JsonUtility.FromJson<TssExternalScenarioData>(await ReadJsonAsync(entry.jsonFile));
+        var json = await ReadJsonAsync(entry.jsonFile);
+        var data = JsonUtility.FromJson<TssExternalScenarioData>(json);
         NormalizeLegacy(data);
         if (data == null || data.scenarioId != entry.scenarioId || data.sceneName != entry.sceneName || data.displayName != entry.displayName ||
             data.facilityId != entry.facilityId || data.catalogId != entry.catalogId)
@@ -46,6 +47,8 @@ public sealed class TssExternalScenarioLoader
             throw new InvalidDataException("Unknown catalogId: " + data.catalogId);
         if (!TryCreate(data, selectedCatalog, out var scenario, out var errors))
             throw new InvalidDataException(string.Join("\n", errors));
+        using var hash = System.Security.Cryptography.SHA256.Create();
+        scenario.CheckpointRevision = BitConverter.ToString(hash.ComputeHash(System.Text.Encoding.UTF8.GetBytes(json)));
         return scenario;
     }
 

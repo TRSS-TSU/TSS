@@ -198,6 +198,11 @@ public sealed class TssPortEndpoint : MonoBehaviour
 
     private Vector3 GetCableAnchorPosition()
     {
+        // ponytail: imported patch-port children can sit away from the socket; anchor to the port mesh itself.
+        if (EndpointId.StartsWith("PatchPanel:", System.StringComparison.Ordinal)
+            && TryGetComponent<Renderer>(out var portRenderer))
+            return portRenderer.bounds.center;
+
         var renderers = GetComponentsInChildren<Renderer>(true);
         if (renderers.Length > 0)
         {

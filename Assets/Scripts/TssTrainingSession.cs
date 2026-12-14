@@ -3,7 +3,7 @@ using System.Linq;
 using System.Collections.Generic;
 using UnityEngine;
 
-public sealed class TssTrainingSession : MonoBehaviour
+public sealed partial class TssTrainingSession : MonoBehaviour
 {
     private const string ProviderDemarcEndpointId = "Demarc:Provider:Port01";
     public static TssTrainingSession Instance { get; private set; }
@@ -81,6 +81,8 @@ public sealed class TssTrainingSession : MonoBehaviour
             if (scenarioMenuHost)
                 scenarioMenuHost.SetActive(false);
             BeginScenario(selected, studentId);
+            if (!ResumeCheckpoint())
+                return;
         }
         else if (scenarioMenuHost)
         {
@@ -118,6 +120,7 @@ public sealed class TssTrainingSession : MonoBehaviour
             TssScenarioLaunchState.ReleaseRuntime(Scenario);
         Scenario = scenario;
         _scenarioStartedAt = Time.time;
+        RunId = Guid.NewGuid().ToString("N");
         StudentId = studentId ?? string.Empty;
         HeldItem = null;
         HeldCable = null;
@@ -171,6 +174,12 @@ public sealed class TssTrainingSession : MonoBehaviour
 
         RefreshInterfaceCarriers(effectiveEndpoints);
         RefreshPlacedDesktopConnectivity(effectiveEndpoints);
+        if (NetworkState != null)
+        {
+            var uplinkConnected = IsAccessPointUplinkConnected();
+            if (NetworkState.AccessPoint.UplinkConnected != uplinkConnected)
+                NetworkState.SetAccessPointUplink(uplinkConnected);
+        }
         StateChanged?.Invoke();
     }
 
@@ -368,6 +377,7 @@ public sealed class TssTrainingSession : MonoBehaviour
         ClearCarryVisual();
         ApplyPermanentConnections();
         StateChanged?.Invoke();
+        QueueCheckpoint();
         return true;
     }
 
@@ -413,7 +423,7 @@ public sealed class TssTrainingSession : MonoBehaviour
         return true;
     }
 
-    public bool TryPlaceHeldEndpoint(EndpointPlacementStation station, string deviceName, out EndpointPlacementRecord record, out string message)
+    public bool TryPlaceHeldEndpoint(EndpointPlacementStation station, string deviceName, out EndpointPlacementRecord record, out string message, string restoredId = null)
     {
         record = default;
         if (!HeldItem)
@@ -429,7 +439,7 @@ public sealed class TssTrainingSession : MonoBehaviour
         }
 
         var equipment = HeldItem;
-        var placementId = station.NextPlacementId(equipment);
+        var placementId = restoredId ?? station.NextPlacementId(equipment);
         record = new EndpointPlacementRecord(placementId, station.StationId, equipment, CleanDeviceName(deviceName));
         RubricPlacementAttempts.Add("category:" + equipment.category);
         RubricPlacementAttempts.Add("name:" + record.DeviceName);
@@ -438,6 +448,7 @@ public sealed class TssTrainingSession : MonoBehaviour
         ClearCarryVisual();
         message = $"Placed {equipment.displayName} at {station.StationId}";
         StateChanged?.Invoke();
+        QueueCheckpoint();
         return true;
     }
 
@@ -592,7 +603,7 @@ public sealed class TssTrainingSession : MonoBehaviour
         return false;
     }
 
-    public bool TryUsePort(TssPortEndpoint endpoint, out string message, bool notifyStateChanged = true)
+    public bool TryUsePort(TssPortEndpoint endpoint, out string message, bool notifyStateChanged = true, string restoredId = null)
     {
         if (!endpoint)
         {
@@ -642,7 +653,7 @@ public sealed class TssTrainingSession : MonoBehaviour
         if (!ConnectsTo(_selectedCableEndpoint, endpoint, out message))
             return false;
 
-        var connectionId = $"Cable{_nextConnectionNumber++:000}";
+        var connectionId = restoredId ?? $"Cable{_nextConnectionNumber++:000}";
         var visual = TssCableVisual.Create(HeldCable, _selectedCableEndpoint, endpoint, connectionId, _cableLaneAllocator, endpointConnectorPrefab);
         var record = new TssPhysicalConnectionRecord(
             connectionId,
@@ -1036,7 +1047,10 @@ public sealed class TssTrainingSession : MonoBehaviour
         ReconcilePermanentConnection(state.connectionId);
         message = "Termination state saved.";
         if (notifyStateChanged)
+        {
             NotifyNetworkStateChanged();
+            QueueCheckpoint();
+        }
         return true;
     }
 

@@ -1,0 +1,130 @@
+/* Same-origin Moodle Database transport for the CAPSTONE grading test. */
+(function (root) {
+  "use strict";
+  var config = root.TssArchiveConfig || {};
+  var enabled = config.enabled && root.location.protocol === "https:" && root.location.hostname === config.hostname;
+  var state = {
+    mode: enabled ? "ready" : config.enabled ? "unavailable" : "disabled",
+    attemptId: "",
+    message: config.enabled && !enabled ? "Attempt archive: this launch is outside the configured Moodle origin." : ""
+  };
+  var idPattern = /^[a-f0-9]{32}$/;
+  var busy = false;
+
+  function key(learner) {
+    return "tss-moodle-test:" + config.activityId + ":" + root.location.pathname + ":" + learner;
+  }
+
+  function read(learner) {
+    try { return JSON.parse(root.sessionStorage.getItem(key(learner)) || "null"); }
+    catch (_) { return null; }
+  }
+
+  async function request(url, body) {
+    var controller = new AbortController();
+    var timer = root.setTimeout(function () { controller.abort(); }, 20000);
+    try {
+      var options = { credentials: "same-origin", signal: controller.signal };
+      if (body) { options.method = "POST"; options.body = body; }
+      var response = await root.fetch(url, options);
+      var destination = new URL(response.url);
+      if (!response.ok || destination.origin !== root.location.origin || !destination.pathname.startsWith("/mod/data/"))
+        throw Error("Moodle archive access unavailable.");
+      return new DOMParser().parseFromString(await response.text(), "text/html");
+    } finally { root.clearTimeout(timer); }
+  }
+
+  async function recorded(report) {
+    var query = new URLSearchParams({ id: config.activityId, mode: "list", search: report.attemptId, advanced: 0, filter: 1, page: 0 });
+    var page = await request("/mod/data/view.php?" + query);
+    var search = page.getElementById("pref_search");
+    if (!page.body.classList.contains("path-mod-data") ||
+        (!page.getElementById("tss-archive") && !/no (entries yet|records found)/i.test(page.body.textContent)) ||
+        (search && search.value && search.value !== report.attemptId))
+      throw Error("Moodle did not return the expected archive search results.");
+    var rows = Array.from(page.querySelectorAll(".tss-record"));
+    var matches = rows.filter(function (row) { return row.querySelector(".tss-id")?.textContent.trim() === report.attemptId; });
+    if (!matches.length) return false;
+    if (matches.length !== 1 || JSON.stringify(JSON.parse(matches[0].querySelector(".tss-report").textContent)) !== JSON.stringify(report))
+      throw Error("Moodle returned duplicate or conflicting entries for this attempt.");
+    return true;
+  }
+
+  function htmlReport(report) {
+    return "<pre>" + JSON.stringify(report).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + "</pre>";
+  }
+
+  async function save(learner, pending, correction) {
+    busy = true;
+    state = { mode: "saving", attemptId: pending.report.attemptId, message: "Attempt archive: checking Moodle…" };
+    try {
+      if (!await recorded(pending.report)) {
+        if (pending.posted) throw Error("An earlier write is unconfirmed. Check the Moodle archive before trying another attempt.");
+        var editUrl = new URL("/mod/data/edit.php?d=" + config.databaseId, root.location.origin);
+        var page = await request(editUrl);
+        var form = page.getElementById(config.attemptField)?.closest("form");
+        if (!form || !page.getElementById(config.reportField)) throw Error("Moodle archive fields are unavailable.");
+        var fields = new FormData(form);
+        var target = new URL(form.getAttribute("action"), editUrl);
+        var database = fields.get("d") || target.searchParams.get("d");
+        var record = fields.get("rid") || target.searchParams.get("rid");
+        if (target.origin !== root.location.origin || target.pathname !== "/mod/data/edit.php" ||
+            (database && database !== String(config.databaseId)) || (record && record !== "0") || !fields.get("sesskey"))
+          throw Error("Moodle did not return the expected new-entry form.");
+        fields.set("d", String(config.databaseId));
+        fields.set("rid", "0");
+        fields.set(config.attemptField, pending.report.attemptId);
+        fields.set(config.reportField, htmlReport(pending.report));
+        var saveButton = form.querySelector('[name="saveandview"]');
+        if (saveButton) fields.set(saveButton.name, saveButton.value);
+        if (correction) await correction.beforePost();
+        pending.posted = true;
+        root.sessionStorage.setItem(key(learner), JSON.stringify(pending));
+        await request(target, fields);
+        if (!await recorded(pending.report)) throw Error("Moodle did not confirm the new archive entry.");
+      }
+      root.sessionStorage.removeItem(key(learner));
+      state.mode = "saved";
+      state.message = "Attempt archive: saved in Moodle.";
+    } catch (error) {
+      state.mode = "error";
+      state.message = "Attempt archive: " + error.message;
+    } finally { busy = false; }
+  }
+
+  root.TssAttemptArchive = {
+    getState: function (learner) {
+      var pending = enabled && learner && read(learner);
+      if (!busy && pending && state.mode === "ready")
+        state = { mode: "error", attemptId: pending.report.attemptId, message: "Attempt archive: click Retry submission to check Moodle." };
+      return state;
+    },
+    submit: function (report, lms, correction) {
+      if (enabled && lms.mode === "submitted" && !lms.learnerId) {
+        state.mode = "unavailable";
+        state.message = "Attempt archive: Moodle did not provide a learner ID.";
+        return;
+      }
+      if (!enabled || busy || lms.mode !== "submitted" || !report ||
+          !idPattern.test(report.attemptId) || (lms.submittedAttemptId && lms.submittedAttemptId !== report.attemptId)) return;
+      if (state.mode === "saved" && state.attemptId === report.attemptId) return;
+      var pending = read(lms.learnerId);
+      if (pending && pending.report.attemptId !== report.attemptId) {
+        state.mode = "error";
+        state.message = "Attempt archive: resolve the previous archive attempt first.";
+        return;
+      }
+      pending = pending || { report: report, posted: false };
+      if (correction && correction.wasPosted) pending.posted = true;
+      try { root.sessionStorage.setItem(key(lms.learnerId), JSON.stringify(pending)); }
+      catch (_) { state.mode = "error"; state.message = "Attempt archive: this tab cannot retain retry state."; return; }
+      save(lms.learnerId, pending, correction);
+    },
+    retry: function (lms) {
+      var pending = enabled && ["submitted", "connected"].includes(lms.mode) && lms.learnerId && read(lms.learnerId);
+      if (!busy && pending && (!lms.submittedAttemptId || lms.submittedAttemptId === pending.report.attemptId))
+        save(lms.learnerId, pending);
+      return state;
+    }
+  };
+})(window);

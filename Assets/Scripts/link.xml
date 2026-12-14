@@ -1,0 +1,14 @@
+<linker>
+  <assembly fullname="TSS.Runtime">
+    <type fullname="TssTrainingCheckpoint" preserve="all" />
+    <type fullname="TssTrainingCheckpoint/Placement" preserve="all" />
+    <type fullname="TssTrainingCheckpoint/Cable" preserve="all" />
+    <type fullname="NetworkDeviceState" preserve="all" />
+    <type fullname="NetworkInterfaceState" preserve="all" />
+    <type fullname="NetworkRouteState" preserve="all" />
+    <type fullname="EndpointNetworkState" preserve="all" />
+    <type fullname="TssWirelessAccessPointState" preserve="all" />
+    <type fullname="TssTerminationModuleState" preserve="all" />
+    <type fullname="TssTerminationTerminalState" preserve="all" />
+  </assembly>
+</linker>

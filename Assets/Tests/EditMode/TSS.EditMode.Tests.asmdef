@@ -1,7 +1,8 @@
 {
     "name": "TSS.EditMode.Tests",
     "references": [
-        "TSS.Runtime"
+        "TSS.Runtime",
+        "Unity.TextMeshPro"
     ],
     "includePlatforms": [
         "Editor"

@@ -148,9 +148,26 @@ public sealed class TssRackDeviceNamePlaque : MonoBehaviour
         if (!plaqueText)
             return;
 
-        // Static scene plaques keep their authored labels until bound to a device.
         if (string.IsNullOrWhiteSpace(_deviceKey) && string.IsNullOrWhiteSpace(_fallbackName))
+        {
+            var rack = GetComponentInParent<RackMountController>();
+            var port = transform.parent ? transform.parent.GetComponentInChildren<TssPortEndpoint>(true) : null;
+            var rows = _session && _session.Scenario ? _session.Scenario.namingRows : null;
+            if (rack && port && port.EndpointId.StartsWith("PatchPanel:", System.StringComparison.Ordinal) && rows != null)
+            {
+                // ponytail: one fixed patch panel per rack; match the slot if that changes.
+                foreach (var row in rows)
+                    if (row != null && string.Equals(row.rackId, rack.RackId, System.StringComparison.OrdinalIgnoreCase)
+                        && !string.IsNullOrWhiteSpace(row.device)
+                        && row.device.IndexOf("Patch Panel", System.StringComparison.OrdinalIgnoreCase) >= 0
+                        && !string.IsNullOrWhiteSpace(row.assignedName))
+                    {
+                        plaqueText.text = row.assignedName.Trim();
+                        break;
+                    }
+            }
             return;
+        }
 
         var deviceName = _fallbackName;
         var session = _session ? _session : TssTrainingSession.Instance;

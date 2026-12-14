@@ -69,9 +69,16 @@ public sealed class TssPhysicalWorkPackageEvaluator
         }
         if (crossoverGroups.Length > 0)
         {
-            var othersStraight = statuses.Where(x => x.IsConnected && !groupedConnections.Contains(x.ConnectionId))
+            var otherRequirements = requirements.Where(x => x != null && string.IsNullOrWhiteSpace(x.crossoverGroupId)).ToArray();
+            var requiredOthersComplete = otherRequirements.Length > 0 && otherRequirements.All(x =>
+            {
+                var status = FindStatus(x, statuses);
+                return status.IsConnected && status.IsCorrect;
+            });
+            var extrasStraight = statuses.Where(x => x.IsConnected && !groupedConnections.Contains(x.ConnectionId))
                 .All(x => x.ActualCableType == TssCableType.StraightThrough);
-            Add(result, othersStraight, "WP1.CableRuns.OtherCables", "All other player cables are straight-through.");
+            Add(result, requiredOthersComplete && extrasStraight, "WP1.CableRuns.OtherCables",
+                "Other required player cable connections are correctly installed.");
         }
 
         var terminationRequirements = (_scenario.permanentConnections ?? Array.Empty<ScenarioPermanentCableConnection>())
@@ -93,7 +100,7 @@ public sealed class TssPhysicalWorkPackageEvaluator
             var link = (_scenario.permanentConnections ?? Array.Empty<ScenarioPermanentCableConnection>())
                 .FirstOrDefault(x => x != null && x.connectionId == state.connectionId);
             if (link != null && !link.requiresPunchDownTermination
-                && state.terminals != null && state.terminals.All(x => x != null && x.isPunched))
+                && state.terminals != null && state.terminals.All(x => x != null && x.isPunched && !x.isCut))
                 result.Add($"WP1.Terminations.Unscheduled.{state.connectionId}.{state.endpointId}",
                     $"Unscheduled termination completed at {state.endpointId}.");
         }

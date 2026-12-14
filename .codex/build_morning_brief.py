@@ -146,7 +146,7 @@ for cell, text in zip(files.rows[0].cells, ("Asset or script", "Role")):
     shade(cell, "1F4E78")
     cell_text(cell, text, bold=True, color=(255, 255, 255), size=9.5)
 for index, row in enumerate((
-    ("Assets/Scenes/TSS.unity", "LobbyTable anchors, device-session bindings, and AP cable-route nodes"),
+    ("Assets/TSS.unity", "LobbyTable anchors, device-session bindings, and AP cable-route nodes"),
     ("Assets/Generated/Blender/AccessPoint/AccessPoint_UAP_nanoHD.prefab", "AP visual, LED-ring target, EthernetPort marker, and Ethernet collider"),
     ("Assets/Laptop/prefab/Laptop 1.prefab", "Laptop screen target and first-person interaction"),
     ("Assets/Scripts/TssWirelessDevicePresentation.cs", "Session-state to LED and screen presentation adapter"),

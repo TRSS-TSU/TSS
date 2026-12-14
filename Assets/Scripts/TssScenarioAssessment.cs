@@ -496,10 +496,10 @@ public sealed class TssTerminationSnapshot
 
 public sealed class TssTerminationTerminalSnapshot
 {
-    public int Pin, OperationOrder, RotationSteps;
+    public int Pin, OperationOrder, RotationSteps, ToolRotationSteps;
     public TssConductorColor Conductor;
-    public bool HasConductor, IsPunched, Flipped;
-    public TssTerminationTerminalSnapshot(TssTerminationTerminalState source) { Pin = source.pin; OperationOrder = source.operationOrder; RotationSteps = source.rotationSteps; Conductor = source.conductor; HasConductor = source.hasConductor; IsPunched = source.isPunched; Flipped = source.flipped; }
+    public bool HasConductor, IsPunched, IsCut, Flipped;
+    public TssTerminationTerminalSnapshot(TssTerminationTerminalState source) { Pin = source.pin; OperationOrder = source.operationOrder; RotationSteps = source.rotationSteps; ToolRotationSteps = source.toolRotationSteps; Conductor = source.conductor; HasConductor = source.hasConductor; IsPunched = source.isPunched; IsCut = source.isCut; Flipped = source.flipped; }
 }
 
 public sealed class TssNetworkStateSnapshot

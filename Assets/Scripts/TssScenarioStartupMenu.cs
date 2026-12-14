@@ -71,8 +71,61 @@ public sealed class TssScenarioStartupMenu : MonoBehaviour
             loadStatus.text = "Cannot load JSON scenarios: " + ex.Message;
         }
         if (!this) return;
+        var workflow = TssCorrectionSession.GetState();
+        while (workflow.busy)
+        {
+            await Task.Yield();
+            if (!this) return;
+            workflow = TssCorrectionSession.GetState();
+        }
         IsReady = true;
+        if (workflow.hasCheckpoint)
+        {
+            loadStatus.text = TssTrainingSession.RestoreError ?? "A saved attempt is available in this browser.";
+            TssTrainingSession.RestoreError = null;
+            foreach (var button in buttons) button.gameObject.SetActive(false);
+            buttons.Clear();
+            AddButton("Resume Attempt", ResumeAsync);
+            return;
+        }
+        if (workflow.blocked || workflow.Done)
+        {
+            loadStatus.text = workflow.Done ? "Open a new attempt in Moodle to start a graded run." : workflow.message;
+            return;
+        }
         foreach (var button in buttons) button.interactable = true;
+    }
+
+    private async Task ResumeAsync()
+    {
+        if (launching || !IsReady) return;
+        launching = true;
+        TssScenarioDefinition scenario = null;
+        try
+        {
+            var saved = TssTrainingCheckpoint.Decode(TssCorrectionSession.Read());
+            if (saved == null || saved.version != TssTrainingCheckpoint.Version)
+                throw new InvalidOperationException("The checkpoint format is incompatible.");
+            scenario = await loader.LoadScenarioAsync(saved.scenario);
+            if (!this)
+            {
+                TssScenarioLaunchState.ReleaseRuntime(scenario);
+                return;
+            }
+            if (saved.revision != scenario.CheckpointRevision)
+                throw new InvalidOperationException("The scenario has changed since this attempt was saved.");
+            TssTrainingSession.PendingCheckpoint = saved;
+            TssScenarioLaunchState.Select(scenario, saved.student);
+            SceneManager.LoadScene(scenario.sceneName);
+        }
+        catch (Exception error)
+        {
+            TssTrainingSession.PendingCheckpoint = null;
+            TssScenarioLaunchState.Select(null);
+            TssScenarioLaunchState.ReleaseRuntime(scenario);
+            if (this) loadStatus.text = "Resume unavailable. " + error.Message;
+            launching = false;
+        }
     }
 
     private void BuildMenu()

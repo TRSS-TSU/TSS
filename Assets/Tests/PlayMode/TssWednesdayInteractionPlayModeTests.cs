@@ -151,6 +151,52 @@ public sealed class TssWednesdayInteractionPlayModeTests
     }
 
     [UnityTest]
+    public IEnumerator CorrectionRenameExceptionStillDismissesWithinUnscaledDeadline()
+    {
+        var root = new GameObject("CorrectionDismissalTest");
+        root.SetActive(false);
+        var ui = root.AddComponent<TssRuntimeUi>();
+        var panel = new GameObject("CorrectionPanel", typeof(RectTransform));
+        panel.transform.SetParent(root.transform, false);
+        var rect = panel.GetComponent<RectTransform>();
+        rect.sizeDelta = new Vector2(400f, 200f);
+        panel.SetActive(true);
+        Set(ui, "_correctionPanel", panel);
+        var renameCalls = 0;
+        Set(ui, "_renameConfirmed", (System.Action<string>)(_ =>
+        {
+            renameCalls++;
+            throw new System.InvalidOperationException("rename callback");
+        }));
+        var originalTimeScale = Time.timeScale;
+        try
+        {
+            Time.timeScale = 0f;
+            Assert.Throws<TargetInvocationException>(() => Invoke(ui, "ConfirmRename"));
+            Assert.AreEqual(1, renameCalls);
+            Assert.IsTrue(Get<bool>(ui, "_correctionClosing"));
+
+            for (var frame = 0; frame < 120 && panel.activeSelf; frame++)
+            {
+                rect.sizeDelta += Vector2.right * 10000f;
+                var args = new object[] { panel, Get<bool>(ui, "_correctionClosing"), Get<float>(ui, "_correctionClosingElapsed") };
+                Invoke(ui, "AnimateModalPanel", args);
+                Set(ui, "_correctionClosing", (bool)args[1]);
+                Set(ui, "_correctionClosingElapsed", (float)args[2]);
+                yield return null;
+            }
+
+            Assert.IsFalse(panel.activeSelf, "The close deadline must finish dismissal even when the panel width keeps changing.");
+            Assert.IsFalse(Get<bool>(ui, "_controlsLocked"), "Dismissal must release gameplay input when no other menu owns the lock.");
+        }
+        finally
+        {
+            Time.timeScale = originalTimeScale;
+            Object.Destroy(root);
+        }
+    }
+
+    [UnityTest]
     public IEnumerator MountedBodyHoverPreservesPortTintAndRestoresBodyOnDisable()
     {
         var root = new GameObject("WednesdayMountedHoverTest");

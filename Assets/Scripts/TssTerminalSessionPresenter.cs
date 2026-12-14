@@ -533,7 +533,11 @@ public sealed class TssTerminalSessionPresenter : MonoBehaviour
                     _ => CiscoCliMode.UserExec
                 };
                 AppendCommandOutput(cmd, IsAwaitingPassword() ? RemovePasswordPrompt(result.Output) : result.Output);
-                if (result.StateChanged) UpdateSubheader();
+                if (result.StateChanged)
+                {
+                    UpdateSubheader();
+                    TssTrainingSession.Instance?.QueueCheckpoint();
+                }
                 if (string.Equals(cmd, "exit", StringComparison.OrdinalIgnoreCase) && wasUserExec)
                 {
                     _consoleHistory.Clear();

@@ -147,6 +147,29 @@ public sealed class TssRubricTests
     }
 
     [Test]
+    public void ArchiveIncludesDeviceOutputsWithoutCommandHistory()
+    {
+        WithSession((session, scenario) => {
+            var binding = session.NetworkProfile.RoleBindings.Single(b => b.role == "AN-1");
+            var cli = new TssCliCommandProcessor(session, binding.deviceKey, EquipmentCategory.Switch, binding.role);
+            foreach (var command in new[] { "enable", "conf t", "enable secret test-config-value", "vlan 42", "end", "write memory" })
+                Assert.IsTrue(cli.Execute(command).Accepted, command);
+            const string invalidCommand = "unique-command-that-is-not-part-of-the-configuration";
+            Assert.IsFalse(cli.Execute(invalidCommand).Accepted);
+
+            var snapshot = TssResultsSnapshot.Create(session, TssScenarioAssessmentCoordinator.Assess(session));
+            var device = TssScormReport.Create(snapshot).devices.Single(d => d.key == binding.deviceKey);
+            StringAssert.Contains("SHOW RUNNING-CONFIG", device.configuration);
+            StringAssert.Contains("SHOW STARTUP-CONFIG", device.configuration);
+            StringAssert.Contains("SHOW VLAN BRIEF", device.configuration);
+            StringAssert.Contains("enable secret test-config-value", device.configuration);
+            var json = JsonUtility.ToJson(device);
+            StringAssert.DoesNotContain("enteredCommands", json);
+            StringAssert.DoesNotContain(invalidCommand, json);
+        });
+    }
+
+    [Test]
     public void UntouchedDefaultInterfacesAreNotAttemptsAndClearedEditsRemainAttempted()
     {
         WithSession((session, scenario) => {

@@ -14,7 +14,7 @@ public sealed class TssScenarioAutomationPlayModeTests
     [UnityTest]
     public IEnumerator CapstoneHudTabsScrollAndMoveCompletedTasks()
     {
-        yield return SceneManager.LoadSceneAsync("Assets/Scenes/TSS.unity");
+        yield return SceneManager.LoadSceneAsync("TSS");
         var session = TssTrainingSession.Instance;
         Assert.IsNotNull(session);
         var data = JsonUtility.FromJson<TssExternalScenarioData>(
@@ -97,17 +97,32 @@ public sealed class TssScenarioAutomationPlayModeTests
             string.Join("\n", errors));
 
         var session = TssTrainingSession.Instance;
+        var hud = GameObject.Find("TSS Runtime UGUI (Prefab)").transform.Find("HUD/WorkPackageStatusPanel");
+        Assert.IsFalse(hud.gameObject.activeSelf, "Hide counts until a scenario begins.");
         session.BeginScenario(scenario, "AUTOMATION-1");
+        Assert.IsTrue(hud.gameObject.activeInHierarchy);
+        Assert.IsFalse(hud.GetComponentsInChildren<Graphic>().Any(graphic => graphic.raycastTarget));
+        var wp1Fill = hud.Find("WP1Status/Track/Fill").GetComponent<Image>();
+        var inProgressColor = wp1Fill.color;
+        var capstoneTotals = new[] { 46, 20, 8, 9 };
+        AssertStatusMatchesAssessment();
+        for (var workPackage = 1; workPackage <= capstoneTotals.Length; workPackage++)
+            AssertCompletedCount(workPackage, 0);
         var setup = new TssCapstoneSetup(session);
         var preview = setup.Preview(out var canApply);
         Assert.IsTrue(canApply, preview);
         Assert.AreEqual(0, session.Installed.Count, "Preview must not change the session.");
         var partial = new TssScenarioAutomation(session).PlaceAllEquipment();
         Assert.AreEqual(0, partial.failedPlacements, partial.ToString());
+        AssertStatusMatchesAssessment();
+        Assert.That(wp1Fill.rectTransform.anchorMax.x, Is.GreaterThan(0f).And.LessThan(1f));
         preview = setup.Preview(out canApply);
         Assert.IsTrue(canApply, preview);
         var result = setup.Apply();
         Assert.IsFalse(result.StartsWith("Stopped"), result);
+        AssertStatusMatchesAssessment();
+        Assert.AreEqual(1f, wp1Fill.rectTransform.anchorMax.x, result);
+        Assert.AreNotEqual(inProgressColor, wp1Fill.color, "A completed package uses the completed accent.");
         Assert.IsTrue(HasInstalled(session, "CN-1", EquipmentCategory.Router), result);
         Assert.AreEqual(6, session.Installed.Count);
         Assert.AreEqual(8, session.EndpointPlacements.Count);
@@ -153,6 +168,60 @@ public sealed class TssScenarioAutomationPlayModeTests
         preview = setup.Preview(out canApply);
         Assert.IsFalse(canApply);
         StringAssert.Contains("BLOCKED address conflict: IT1", preview);
+
+        var apSwitchPort = session.ResolveScenarioEndpointId("Rack:Rack01:U35:Fa07");
+        var switchState = session.NetworkState.GetOrCreateDevice(RoleKey(session, "AN-1"), EquipmentCategory.Switch, "AN-1", "AN-1");
+        switchState.Interfaces["Fa0/7"] = new NetworkInterfaceState
+        {
+            Name = "Fa0/7", EndpointId = apSwitchPort, AdminUp = true, AccessVlan = session.NetworkProfile.ReceptionVlan
+        };
+        var router = session.NetworkState.GetOrCreateDevice(RoleKey(session, "CN-1"), EquipmentCategory.Router, "CN-1", "CN-1");
+        session.NotifyNetworkStateChanged();
+        AssertStatusMatchesAssessment();
+        AssertCompletedCount(4, 2);
+
+        AssertSaveProgress(2, switchState);
+        AssertSaveProgress(3, router);
+
+        var port = Object.FindObjectsByType<TssPortEndpoint>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+            .First(endpoint => endpoint.EndpointId == apSwitchPort);
+        Assert.IsTrue(session.TryUsePort(port, out var message), message);
+        AssertStatusMatchesAssessment();
+        Assert.Less(wp1Fill.rectTransform.anchorMax.x, 1f);
+        Assert.AreEqual(inProgressColor, wp1Fill.color);
+        AssertCompletedCount(4, 0);
+
+        void AssertSaveProgress(int workPackage, NetworkDeviceState device)
+        {
+            var cli = new TssCliCommandProcessor(session, device.Key, device.Category, device.Hostname);
+            AssertCompletedCount(workPackage, 0);
+            foreach (var command in new[] { "enable", "write memory" })
+                Assert.IsTrue(cli.Execute(command).Accepted, command);
+            AssertCompletedCount(workPackage, 1);
+            foreach (var command in new[] { "configure terminal", "hostname TrackerTest" })
+                Assert.IsTrue(cli.Execute(command).Accepted, command);
+            AssertCompletedCount(workPackage, 0);
+        }
+
+        void AssertCompletedCount(int workPackage, int completed)
+        {
+            var count = hud.Find($"WP{workPackage}Status/Count").GetComponent<Text>();
+            Assert.AreEqual($"{completed} / {capstoneTotals[workPackage - 1]}", count.text, count.transform.parent.name);
+        }
+
+        void AssertStatusMatchesAssessment()
+        {
+            foreach (var package in TssScenarioAssessmentCoordinator.Assess(session).WorkPackages)
+            {
+                var card = hud.Find($"WP{package.WorkPackage}Status");
+                var passed = package.CompletedCriteria.Count;
+                var total = capstoneTotals[package.WorkPackage - 1];
+                Assert.AreEqual(total, passed + package.UnmetCriteria.Count, card.name);
+                AssertCompletedCount(package.WorkPackage, passed);
+                Assert.AreEqual((float)passed / total,
+                    card.Find("Track/Fill").GetComponent<RectTransform>().anchorMax.x, 0.001f, card.name);
+            }
+        }
     }
 
     private static bool HasInstalled(TssTrainingSession session, string name, EquipmentCategory category)

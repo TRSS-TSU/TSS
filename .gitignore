@@ -17,13 +17,21 @@ graphify-out/
 ExportedObj/
 .consulo/
 
-Docs/
+Docs/*
+!Docs/TSS2_Moodle_Build_and_Attempts.md
 
-Tools/
+Tools/*
+!Tools/Tests/
+Tools/Tests/*
+!Tools/Tests/corrections.test.cjs
 
 For_AFNET_Demo/
 
-Server/
+Server/*
+!Server/AttemptArchive/
+Server/AttemptArchive/*
+!Server/AttemptArchive/Program.cs
+!Server/AttemptArchive/viewer.html
 
 plans/
 sites/

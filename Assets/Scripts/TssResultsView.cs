@@ -31,12 +31,16 @@ public sealed class TssResultsView : MonoBehaviour
     private TssResultsSnapshot _snapshot;
     private bool _hasSubmitted;
     private float _nextSubmissionPoll;
+    private TssTrainingSession _liveSession;
+    private Button _breakButton, _closeButton, _feedbackButton;
+    private bool _confirm, _detailsVisible, _showOriginal;
 
     private void Update()
     {
         if (_snapshot == null || Time.unscaledTime < _nextSubmissionPoll) return;
         _nextSubmissionPoll = Time.unscaledTime + .5f;
-        RefreshSubmissionStatus(TssScormSession.GetState(_snapshot?.AttemptId));
+        if (_liveSession) RefreshCorrectionStatus();
+        else RefreshSubmissionStatus(TssScormSession.GetState(_snapshot?.AttemptId));
     }
 
     private void Awake()
@@ -51,6 +55,18 @@ public sealed class TssResultsView : MonoBehaviour
             panelScroll.scrollSensitivity = 0f;
             panelScroll.inertia = false;
         }
+#if !TSS_AFNET_DEMO
+        var session = TssTrainingSession.Instance;
+        if (session && session.gameObject.scene != gameObject.scene)
+        {
+            _liveSession = session;
+            var canvas = GetComponentInParent<Canvas>();
+            if (canvas) canvas.sortingOrder = 30000;
+            foreach (var root in gameObject.scene.GetRootGameObjects())
+                if (root.TryGetComponent<UnityEngine.EventSystems.EventSystem>(out var eventSystem))
+                    root.SetActive(false);
+        }
+#endif
         Render(TssResultsHandoff.Snapshot);
     }
 
@@ -63,7 +79,22 @@ public sealed class TssResultsView : MonoBehaviour
 
         _snapshot = snapshot;
         EnsureSubmissionControls();
+        if (_liveSession)
+        {
+            SetActionPosition(mainMenuButton, -480);
+            SetActionPosition(_submitResultsButton, 480);
+            _breakButton = AddAction("Save & Exit", -160, () => _liveSession.SaveCheckpoint(true));
+            _closeButton = AddAction("Close Game", 0, CloseGame);
+            _feedbackButton = AddAction("Original Rubric", 160, ToggleRubric);
+            RefreshCorrectionStatus();
+            return;
+        }
         RefreshSubmissionStatus(TssScormSession.GetState(_snapshot?.AttemptId));
+        RenderDetails(snapshot);
+    }
+
+    private void RenderDetails(TssResultsSnapshot snapshot)
+    {
         var assessment = snapshot.Assessment;
         if (scenarioText)
             scenarioText.text = string.IsNullOrWhiteSpace(assessment.ScenarioName) ? "Scenario unavailable" : assessment.ScenarioName;
@@ -75,7 +106,8 @@ public sealed class TssResultsView : MonoBehaviour
             var passed = graded != null ? graded.IsValid && graded.Passed : assessment.IsComplete;
             var completionText = graded != null ? graded.IsValid ? (passed ? "PASS" : "FAIL") : "RUBRIC ERROR" : assessment.IsComplete ? "COMPLETE" : "INCOMPLETE";
             var scoreText = graded == null ? "RUBRIC PENDING" : graded.IsValid ? graded.Score.ToString("0.##") + "/100" : "UNAVAILABLE";
-            overallSummary.text = $"{completionText} | {elapsedText} | SCORE: {scoreText} | RUN: {snapshot.AttemptId[..8].ToUpperInvariant()}";
+            var runId = _liveSession ? _liveSession.RunId : snapshot.AttemptId;
+            overallSummary.text = $"{completionText} | {elapsedText} | SCORE: {scoreText} | RUN: {runId[..8].ToUpperInvariant()}";
             overallSummary.color = passed ? new Color(.35f, 1f, .55f) : new Color(1f, .75f, .3f);
         }
 
@@ -90,7 +122,11 @@ public sealed class TssResultsView : MonoBehaviour
         {
             if (workPackageIndex >= pages.Count) break;
             var card = Instantiate(resultCardPrefab, pages[workPackageIndex++]).GetComponent<TssResultsCard>();
-            if (card) card.Bind(workPackage, snapshot.Rubric);
+            if (card)
+            {
+                if (_showOriginal && _originalReport != null) card.BindInitial(workPackage.WorkPackage, _originalReport);
+                else card.Bind(workPackage, snapshot.Rubric);
+            }
         }
         ShowPanel(0);
         RenderDeviceConfigurations(snapshot.DeviceConfigurations);
@@ -197,6 +233,27 @@ public sealed class TssResultsView : MonoBehaviour
 
     private void SubmitResults()
     {
+        if (_liveSession)
+        {
+            var state = TssCorrectionSession.GetState();
+            if (!_confirm && !state.pending)
+            {
+                _confirm = true;
+                RefreshCorrectionStatus();
+                return;
+            }
+            try
+            {
+                TssCorrectionSession.Submit(_liveSession, _snapshot, state.phase == "correction" || state.phase == "final");
+                _confirm = false;
+                RefreshCorrectionStatus();
+            }
+            catch (System.Exception)
+            {
+                _submissionStatus.text = "The current review could not be saved. Check the scenario rubric and retry.";
+            }
+            return;
+        }
         _hasSubmitted = true;
         if (_submitResultsButton) _submitResultsButton.interactable = false;
         RefreshSubmissionStatus(TssScormSession.Submit(_snapshot));
@@ -221,7 +278,100 @@ public sealed class TssResultsView : MonoBehaviour
 
     private void ReturnToMainMenu()
     {
+        if (_liveSession && !TssCorrectionSession.GetState().Done)
+        {
+            ReturnToScenario();
+            return;
+        }
+        TssCorrectionSession.Restart();
         TssResultsHandoff.Clear();
         SceneManager.LoadScene("MainScene");
+    }
+
+    private void ReturnToScenario()
+    {
+        mainMenuButton.interactable = false;
+        var ui = TssRuntimeUi.Instance;
+        SceneManager.UnloadSceneAsync(gameObject.scene);
+        if (ui) ui.CloseResultsOverlay();
+    }
+
+    private Button AddAction(string title, float x, UnityEngine.Events.UnityAction action)
+    {
+        var button = Instantiate(mainMenuButton, mainMenuButton.transform.parent);
+        button.onClick = new Button.ButtonClickedEvent();
+        button.onClick.AddListener(action);
+        SetActionPosition(button, x);
+        button.GetComponentInChildren<Text>().text = title;
+        return button;
+    }
+
+    private static void SetActionPosition(Button button, float x)
+    {
+        var rect = (RectTransform)button.transform;
+        rect.anchorMin = rect.anchorMax = new Vector2(.5f, 0f);
+        rect.anchoredPosition = new Vector2(x, 30f);
+        rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 300);
+    }
+
+    private void RefreshCorrectionStatus()
+    {
+        var state = TssCorrectionSession.GetState();
+        var reveal = !state.Initial && state.phase != "initialPending";
+        if (panelScroll) panelScroll.gameObject.SetActive(reveal);
+        if (previousPanelButton) previousPanelButton.gameObject.SetActive(reveal);
+        if (nextPanelButton) nextPanelButton.gameObject.SetActive(reveal);
+        if (deviceConfigurationRoot && !reveal) deviceConfigurationRoot.SetActive(false);
+        if (reveal && !_detailsVisible)
+        {
+            _detailsVisible = true;
+            RenderDetails(_snapshot);
+        }
+        if (!reveal && overallSummary) overallSummary.text = "Submit your work to record the official grade and view the rubric.";
+        if (scenarioText) scenarioText.text = _snapshot.Assessment.ScenarioName;
+
+        var badRubric = _snapshot.Rubric is { IsValid: false };
+        var title = state.pending ? "Retry submission" : _confirm ? "Confirm submission" :
+            state.Initial ? "Submit official grade" : "Final Submit Corrections";
+        _submitResultsButton.gameObject.SetActive(!state.Done);
+        _submitResultsButton.GetComponentInChildren<Text>().text = title;
+        _submitResultsButton.interactable = !state.busy && !state.readOnly && !state.blocked && (!badRubric || state.pending);
+        mainMenuButton.GetComponentInChildren<Text>().text = state.Done ? "Restart Game" : "Return to Scenario";
+        mainMenuButton.interactable = !state.busy && (!state.pending || state.Done);
+        _breakButton.gameObject.SetActive(state.canSave && !state.Done);
+        _breakButton.interactable = state.CanSave;
+        _closeButton.gameObject.SetActive(state.Done);
+        _feedbackButton.gameObject.SetActive(reveal && !state.Done);
+        _feedbackButton.interactable = !state.busy;
+        _feedbackButton.GetComponentInChildren<Text>().text = _showOriginal ? "Correction Rubric" : "Original Rubric";
+
+        if (state.busy) _submissionStatus.text = "Saving. Keep this window open.";
+        else if (!string.IsNullOrEmpty(state.message)) _submissionStatus.text = state.message;
+        else if (state.readOnly) _submissionStatus.text = "This Moodle launch does not accept submissions.";
+        else if (_confirm) _submissionStatus.text = state.Initial ? "This submission sets your official grade." : "Final submission ends this attempt.";
+        else if (state.Done) _submissionStatus.text = $"Official {state.officialGrade:0.##}/100   |   Correction {state.correctionGrade:0.##}/100   |   Progression {(state.progression ? "unlocked" : "locked")}";
+        else if (reveal) _submissionStatus.text = $"Official {state.officialGrade:0.##}/100   |   Correction preview: {(TssCorrectionSession.Qualifies(_snapshot.Rubric) ? "qualifies" : "does not qualify")}";
+        else _submissionStatus.text = badRubric ? "The scoring rubric is invalid." : "";
+    }
+
+    private TssScormReport _originalReport;
+
+    private void ToggleRubric()
+    {
+        if (!_showOriginal && (_originalReport = TssCorrectionSession.InitialReport()) == null)
+        {
+            _submissionStatus.text = "The original rubric is unavailable in this browser.";
+            return;
+        }
+        _showOriginal = !_showOriginal;
+        RenderDetails(_snapshot);
+        RefreshCorrectionStatus();
+    }
+
+    private void CloseGame()
+    {
+        TssCorrectionSession.Close();
+        _submissionStatus.text = "Your results are recorded. Close this window to return to Moodle.";
+        _nextSubmissionPoll = float.PositiveInfinity;
     }
 }

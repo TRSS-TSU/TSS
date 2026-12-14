@@ -20,6 +20,8 @@ public sealed class TssTerminationTerminalState
     public TssConductorColor conductor;
     public bool hasConductor;
     public bool isPunched;
+    public bool isCut;
+    public int toolRotationSteps;
     public int operationOrder;
     public int rotationSteps;
     public bool flipped;
@@ -32,6 +34,8 @@ public sealed class TssTerminationTerminalState
             conductor = conductor,
             hasConductor = hasConductor,
             isPunched = isPunched,
+            isCut = isCut,
+            toolRotationSteps = toolRotationSteps,
             operationOrder = operationOrder,
             rotationSteps = rotationSteps,
             flipped = flipped
@@ -91,6 +95,7 @@ public static class TssT568BValidator
             if (terminal == null
                 || !terminal.hasConductor
                 || !terminal.isPunched
+                || terminal.isCut
                 || terminal.conductor != Expected[i])
                 return false;
         }

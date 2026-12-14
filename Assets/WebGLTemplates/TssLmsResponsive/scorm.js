@@ -58,6 +58,12 @@
         state.message = "LMS preview/review - result submission disabled.";
         return;
       }
+      if (metadata && metadata.version === 2 && metadata.run) {
+        state.mode = metadata.finalized ? "submitted" : "connected";
+        state.submittedAttemptId = metadata.finalized ? metadata.run : "";
+        state.message = metadata.finalized ? "This Moodle attempt is finalized." : "Moodle attempt is open.";
+        return;
+      }
       if ((metadata && metadata.submitted) || /^(completed|passed|failed)$/.test(status)) {
         state.mode = "submitted";
         state.submittedAttemptId = metadata && metadata.attemptId || "previous-lms-attempt";
@@ -92,22 +98,57 @@
       if (typeof item.id !== "string" || !/^[\x21-\x7e]{1,255}$/.test(item.id) || items.has(item.id) || !objectives.has(item.objectiveId) || typeof item.isComplete !== "boolean") throw new Error("Invalid assessment item.");
       items.add(item.id);
     });
+    var qualifies = false;
     if (report.hasScore) {
       if (report.schemaVersion !== 2 || !Number.isFinite(report.score) || report.score < 0 || report.score > 100 || report.maximumScore !== 100 || !Number.isFinite(report.passingScore) || report.passingScore < 0 || report.passingScore > 100 || typeof report.passed !== "boolean" || !report.rubricId || !report.rubricVersion || !Array.isArray(report.tasks) || !report.tasks.length || report.tasks.length > 100 || !Array.isArray(report.criticalFailures)) throw new Error("Invalid scored report.");
-      var taskIds = new Set(), earned = 0, maximum = 0, critical = [];
+      var taskIds = new Set(), earned = 0, raw = 0, maximum = 0, critical = [];
       report.tasks.forEach(function (task) {
         if (!/^B4\.[\x21-\x7e]{1,240}$/.test(task.id) || items.has(task.id) || taskIds.has(task.id) || !objectives.has(task.objectiveId) || typeof task.isComplete !== "boolean" || typeof task.critical !== "boolean" || !Number.isFinite(task.pointsEarned) || !Number.isFinite(task.pointsPossible) || task.pointsPossible <= 0 || task.pointsEarned < 0 || task.pointsEarned > task.pointsPossible || !Number.isInteger(task.correctCount) || !Number.isInteger(task.requiredCount) || task.requiredCount <= 0 || task.correctCount < 0 || task.correctCount > task.requiredCount || task.isComplete !== (task.correctCount === task.requiredCount) || !["completed_correct","completed_incorrect","partially_completed_incorrect","not_attempted"].includes(task.feedbackState)) throw new Error("Invalid rubric task result.");
         if (task.isComplete !== (task.feedbackState === "completed_correct")) throw new Error("Inconsistent task feedback.");
         var expected = task.critical ? (task.isComplete ? task.pointsPossible : 0) : task.feedbackState === "not_attempted" ? 0 : Math.round(task.pointsPossible * task.correctCount / task.requiredCount * 100) / 100;
         if (Math.abs(task.pointsEarned - expected) > .000001) throw new Error("Task points disagree with evidence.");
         if (task.critical && !task.isComplete) critical.push(task.id.substring(3));
+        raw += task.critical ? expected : task.feedbackState === "not_attempted" ? 0 : task.pointsPossible * task.correctCount / task.requiredCount;
         taskIds.add(task.id); earned += task.pointsEarned; maximum += task.pointsPossible;
       });
-      if (Math.abs(maximum - 100) > .000001 || Math.abs(Math.round(earned * 100) / 100 - report.score) > .000001 || JSON.stringify(critical) !== JSON.stringify(report.criticalFailures) || report.passed !== (report.score >= report.passingScore && critical.length === 0)) throw new Error("Overall grade disagrees with task results.");
+      if (Math.abs(maximum - 100) > .000001 || Math.abs(Math.round(earned * 100) / 100 - report.score) > .000001 || JSON.stringify(critical) !== JSON.stringify(report.criticalFailures) || report.passed !== ((report.sessionId ? raw : report.score) >= report.passingScore && critical.length === 0)) throw new Error("Overall grade disagrees with task results.");
+      qualifies = raw >= 70 && critical.length === 0;
       report.objectives.forEach(function (objective) {
         var tasks = report.tasks.filter(t => t.objectiveId === objective.id);
         if (!tasks.length || Math.abs(tasks.reduce((n,t)=>n+t.pointsEarned,0)-objective.score) > .000001 || Math.abs(tasks.reduce((n,t)=>n+t.pointsPossible,0)-objective.maximumScore) > .000001 || objective.isComplete !== tasks.every(t=>t.isComplete)) throw new Error("Section grade disagrees with task results.");
       });
+    }
+    return qualifies;
+  }
+  function writeReport(report, baseIndex) {
+    report.objectives.forEach(function (objective, index) {
+      var prefix = "cmi.objectives." + index;
+      set(prefix + ".id", objective.id);
+      set(prefix + ".status", objective.isComplete ? "passed" : "failed");
+      if (report.hasScore) {
+        set(prefix + ".score.min", "0"); set(prefix + ".score.max", objective.maximumScore); set(prefix + ".score.raw", objective.score);
+      }
+    });
+    report.items.forEach(function (item, index) {
+      var prefix = "cmi.interactions." + (baseIndex + index);
+      set(prefix + ".id", item.id);
+      set(prefix + ".type", "true-false");
+      set(prefix + ".objectives.0.id", item.objectiveId);
+      set(prefix + ".correct_responses.0.pattern", "t");
+      set(prefix + ".student_response", item.isComplete ? "t" : "f");
+      set(prefix + ".result", item.isComplete ? "correct" : "wrong");
+    });
+    if (report.hasScore) {
+      report.tasks.forEach(function (task, index) {
+        var prefix = "cmi.interactions." + (baseIndex + report.items.length + index);
+        set(prefix + ".id", task.id); set(prefix + ".type", "numeric");
+        set(prefix + ".objectives.0.id", task.objectiveId);
+        set(prefix + ".correct_responses.0.pattern", task.pointsPossible);
+        set(prefix + ".student_response", task.pointsEarned);
+        set(prefix + ".weighting", task.pointsPossible);
+        set(prefix + ".result", task.isComplete ? "correct" : task.pointsEarned > 0 ? String(Math.round(task.pointsEarned / task.pointsPossible * 10000) / 10000) : "wrong");
+      });
+      set("cmi.core.score.min", "0"); set("cmi.core.score.max", "100"); set("cmi.core.score.raw", report.score);
     }
   }
   function submit(json) {
@@ -132,35 +173,7 @@
       if (metaJson.length > 4096) throw new Error("Submission metadata exceeds the SCORM 1.2 limit.");
       set("cmi.suspend_data", metaJson);
       commit(); // Preserve retry indexes before any interaction data can be auto-saved by the LMS.
-      report.objectives.forEach(function (objective, index) {
-        var prefix = "cmi.objectives." + index;
-        set(prefix + ".id", objective.id);
-        set(prefix + ".status", objective.isComplete ? "passed" : "failed");
-        if (report.hasScore) {
-          set(prefix + ".score.min", "0"); set(prefix + ".score.max", objective.maximumScore); set(prefix + ".score.raw", objective.score);
-        }
-      });
-      report.items.forEach(function (item, index) {
-        var prefix = "cmi.interactions." + (draft.baseIndex + index);
-        set(prefix + ".id", item.id);
-        set(prefix + ".type", "true-false");
-        set(prefix + ".objectives.0.id", item.objectiveId);
-        set(prefix + ".correct_responses.0.pattern", "t");
-        set(prefix + ".student_response", item.isComplete ? "t" : "f");
-        set(prefix + ".result", item.isComplete ? "correct" : "wrong");
-      });
-      if (report.hasScore) {
-        report.tasks.forEach(function (task, index) {
-          var prefix = "cmi.interactions." + (draft.baseIndex + report.items.length + index);
-          set(prefix + ".id", task.id); set(prefix + ".type", "numeric");
-          set(prefix + ".objectives.0.id", task.objectiveId);
-          set(prefix + ".correct_responses.0.pattern", task.pointsPossible);
-          set(prefix + ".student_response", task.pointsEarned);
-          set(prefix + ".weighting", task.pointsPossible);
-          set(prefix + ".result", task.isComplete ? "correct" : task.pointsEarned > 0 ? String(Math.round(task.pointsEarned / task.pointsPossible * 10000) / 10000) : "wrong");
-        });
-        set("cmi.core.score.min", "0"); set("cmi.core.score.max", "100"); set("cmi.core.score.raw", report.score);
-      }
+      writeReport(report, draft.baseIndex);
       // Unscored scenarios retain completion-only reporting; scored scenarios use the frozen rubric decision.
       metadata.pending = false; metadata.submitted = true;
       set("cmi.suspend_data", JSON.stringify(metadata));
@@ -213,7 +226,26 @@
       else root.TssAttemptArchive.retry(result);
     }
     return result;
-  }, checkpoint: checkpoint, finish: finish };
+  }, checkpoint: checkpoint, finish: finish,
+    correction: {
+      context: function () { initialize(); return { state: state, metadata: metadata, finished: finished }; },
+      validate: validate,
+      writeInitial: writeReport,
+      interactionCount: function () { return Number(read("cmi.interactions._count")); },
+      commit: function (next, status) {
+        if (!initialized || finished || state.mode === "review") throw Error("The Moodle attempt is unavailable.");
+        set("cmi.suspend_data", JSON.stringify(next));
+        if (status) set("cmi.core.lesson_status", status);
+        set("cmi.core.exit", next.finalized ? "" : "suspend");
+        commit();
+        metadata = next;
+        if (next.finalized) {
+          state.submittedAttemptId = next.run;
+          state.mode = "submitted";
+        }
+      }
+    }
+  };
   if (root.document) root.document.addEventListener("visibilitychange", function () { if (root.document.hidden) checkpoint(); });
   if (root.addEventListener) root.addEventListener("pagehide", function (event) { if (event.persisted) checkpoint(); else finish(); });
   if (root.setInterval) root.setInterval(checkpoint, 60000);

@@ -10,6 +10,38 @@ public static class TssWallportTerminationPrefabBuilder
     private const string RearModulePath = "Assets/Art/Termination/RearModule.jpg";
     private const string PatchPanelPath = "Assets/Art/Termination/PatchPanelRear.png";
     private const string ToolSpritePath = "Assets/Art/Termination/PunchDownTool.png";
+    private const string ToolCursorSpritePath = "Assets/Art/Termination/PunchDownToolCursor.png";
+    private const string ToolCursorBlueSpritePath = "Assets/Art/Termination/PunchDownToolCursorBlue.png";
+    private const string ToolCursorReverseSpritePath = "Assets/Art/Termination/PunchDownToolCursorReverse.png";
+    private const string ToolCursorYellowSpritePath = "Assets/Art/Termination/PunchDownToolCursorYellow.png";
+
+    [MenuItem("TSS/Termination/Bake Editable Procedure Previews")]
+    public static void BakeEditableProcedurePreviews()
+    {
+        BakePreview(Folder + "/TssWallportTermination.prefab");
+        BakePreview(Folder + "/TssPatchPanelTermination.prefab");
+        AssetDatabase.SaveAssets();
+    }
+
+    private static void BakePreview(string path)
+    {
+        var root = PrefabUtility.LoadPrefabContents(path);
+        try
+        {
+            var view = root.GetComponent<TssWallportTerminationView>();
+            if (!view)
+                throw new System.InvalidOperationException("Missing termination view: " + path);
+            if (root.transform.childCount == 0)
+            {
+                view.BakePrefabPreview();
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+            }
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(root);
+        }
+    }
 
     [MenuItem("TSS/Termination/Install Infrastructure Procedures")]
     public static void Install()
@@ -24,23 +56,39 @@ public static class TssWallportTerminationPrefabBuilder
         var rearModuleSprite = ImportSprite(RearModulePath);
         var patchPanelSprite = ImportSprite(PatchPanelPath);
         var punchToolSprite = ImportSprite(ToolSpritePath);
+        var punchToolCursorSprite = ImportSprite(ToolCursorSpritePath);
+        var punchToolCursorBlueSprite = ImportSprite(ToolCursorBlueSpritePath);
+        var punchToolCursorReverseSprite = ImportSprite(ToolCursorReverseSpritePath);
+        var punchToolCursorYellowSprite = ImportSprite(ToolCursorYellowSpritePath);
 
         var wallport = new GameObject("TssWallportTermination", typeof(RectTransform), typeof(TssWallportTerminationView));
+        wallport.GetComponent<RectTransform>().localScale = Vector3.one;
         var view = wallport.GetComponent<TssWallportTerminationView>();
         var viewData = new SerializedObject(view);
         viewData.FindProperty("wallportSprite").objectReferenceValue = wallportSprite;
         viewData.FindProperty("rearModuleSprite").objectReferenceValue = rearModuleSprite;
         viewData.FindProperty("punchToolSprite").objectReferenceValue = punchToolSprite;
+        viewData.FindProperty("punchToolCursorSprite").objectReferenceValue = punchToolCursorSprite;
+        viewData.FindProperty("punchToolCursorBlueSprite").objectReferenceValue = punchToolCursorBlueSprite;
+        viewData.FindProperty("punchToolCursorReverseSprite").objectReferenceValue = punchToolCursorReverseSprite;
+        viewData.FindProperty("punchToolCursorYellowSprite").objectReferenceValue = punchToolCursorYellowSprite;
         viewData.ApplyModifiedPropertiesWithoutUndo();
+        view.BakePrefabPreview();
         PrefabUtility.SaveAsPrefabAsset(wallport, Folder + "/TssWallportTermination.prefab");
         Object.DestroyImmediate(wallport);
 
         var patchPanel = new GameObject("TssPatchPanelTermination", typeof(RectTransform), typeof(TssWallportTerminationView));
+        patchPanel.GetComponent<RectTransform>().localScale = Vector3.one;
         var patchData = new SerializedObject(patchPanel.GetComponent<TssWallportTerminationView>());
         patchData.FindProperty("isPatchPanel").boolValue = true;
         patchData.FindProperty("patchPanelSprite").objectReferenceValue = patchPanelSprite;
         patchData.FindProperty("punchToolSprite").objectReferenceValue = punchToolSprite;
+        patchData.FindProperty("punchToolCursorSprite").objectReferenceValue = punchToolCursorSprite;
+        patchData.FindProperty("punchToolCursorBlueSprite").objectReferenceValue = punchToolCursorBlueSprite;
+        patchData.FindProperty("punchToolCursorReverseSprite").objectReferenceValue = punchToolCursorReverseSprite;
+        patchData.FindProperty("punchToolCursorYellowSprite").objectReferenceValue = punchToolCursorYellowSprite;
         patchData.ApplyModifiedPropertiesWithoutUndo();
+        patchPanel.GetComponent<TssWallportTerminationView>().BakePrefabPreview();
         PrefabUtility.SaveAsPrefabAsset(patchPanel, Folder + "/TssPatchPanelTermination.prefab");
         Object.DestroyImmediate(patchPanel);
 

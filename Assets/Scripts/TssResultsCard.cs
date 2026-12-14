@@ -10,6 +10,36 @@ public sealed class TssResultsCard : MonoBehaviour
     [SerializeField] private Text completedDetail;
     [SerializeField] private Text unmetDetail;
 
+    public void BindInitial(int workPackage, TssScormReport report)
+    {
+        if (title) title.text = TssWorkPackageTitles.Get(workPackage);
+        var scored = new StringBuilder("OFFICIAL SUBMISSION\n\n");
+        var feedback = new StringBuilder("RUBRIC FEEDBACK\n\n");
+        var objective = "WP" + workPackage;
+        foreach (var task in report.tasks)
+        {
+            if (task.objectiveId != objective) continue;
+            scored.AppendLine($"{task.id} {task.title}");
+            scored.AppendLine($"    {task.pointsEarned:0.##}/{task.pointsPossible:0.##} points\n");
+            if (task.isComplete) continue;
+            feedback.AppendLine(task.id + (task.critical ? " - CRITICAL FAILURE" : " - " + task.feedbackState.Replace('_', ' ')));
+            foreach (var item in task.remaining ?? System.Array.Empty<string>())
+                feedback.AppendLine("    [ ] " + item);
+            feedback.AppendLine();
+        }
+        var section = report.objectives.Find(item => item.id == objective);
+        if (status && section != null) status.text = $"{section.score:0.##}/{section.maximumScore:0.##} POINTS";
+        if (completedDetail && unmetDetail)
+        {
+            completedDetail.text = scored.ToString();
+            unmetDetail.text = feedback.ToString();
+            FitScrollContent(completedDetail);
+            FitScrollContent(unmetDetail);
+            if (detail) detail.gameObject.SetActive(false);
+        }
+        else if (detail) detail.text = scored + "\n" + feedback;
+    }
+
     public void Bind(TssAssessmentWorkPackage result, TssRubricResult rubric = null)
     {
         if (title) title.text = TssWorkPackageTitles.Get(result.WorkPackage);

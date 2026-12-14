@@ -210,21 +210,26 @@ public sealed class EndpointPlacementStation : MonoBehaviour
         TssRuntimeUi.Instance?.ShowHudMessage(message);
     }
 
-    public bool TryPlaceHeldForDeveloper(string deviceName, out EndpointPlacementRecord record, out string message)
+    public bool TryPlaceHeldForDeveloper(string deviceName, out EndpointPlacementRecord record, out string message, string restoredId = null, int restoredAnchor = -1)
     {
         record = default;
         var session = TssTrainingSession.Instance;
         var equipment = session ? session.HeldItem : null;
-        var anchor = GetFreeAnchor(equipment);
+        var anchors = AnchorsFor(equipment);
+        var anchor = restoredAnchor < 0 ? GetFreeAnchor(anchors) :
+            anchors != null && restoredAnchor < anchors.Count ? anchors[restoredAnchor] : null;
+        if (restoredAnchor >= 0 && anchor && GetFreeAnchor(new[] { anchor }) == null) anchor = null;
         if (!anchor || !session)
         {
             message = "No placement anchor is available.";
             return false;
         }
 
-        if (!session.TryPlaceHeldEndpoint(this, deviceName, out record, out message))
+        if (!session.TryPlaceHeldEndpoint(this, deviceName, out record, out message, restoredId))
             return false;
 
+        if (restoredId != null && int.TryParse(restoredId[(restoredId.LastIndexOf(':') + 1)..], out var number))
+            _nextPlacementNumber = Mathf.Max(_nextPlacementNumber, number + 1);
         CreatePlacedVisual(anchor, record);
         session.NotifyStateChanged();
         return true;
@@ -467,12 +472,23 @@ public sealed class EndpointPlacementStation : MonoBehaviour
     }
 
     private Transform GetFreeAnchor(EquipmentDefinition equipment)
+        => GetFreeAnchor(AnchorsFor(equipment));
+
+    internal int CaptureAnchor(string placementId, EquipmentDefinition equipment)
+    {
+        if (!_placedVisuals.TryGetValue(placementId, out var visual) || !visual) return -1;
+        var anchors = AnchorsFor(equipment);
+        if (anchors != null)
+            for (var i = 0; i < anchors.Count; i++)
+                if (anchors[i] && Vector3.Distance(visual.transform.position, anchors[i].position) < .01f)
+                    return i;
+        return -1;
+    }
+
+    private IReadOnlyList<Transform> AnchorsFor(EquipmentDefinition equipment)
     {
         var categoryAnchors = GetCategoryAnchors(equipment);
-        if (HasAnchor(categoryAnchors))
-            return GetFreeAnchor(categoryAnchors);
-
-        return GetFreeAnchor(placementAnchors);
+        return HasAnchor(categoryAnchors) ? categoryAnchors : placementAnchors;
     }
 
     private Transform GetFreeAnchor(IReadOnlyList<Transform> anchors)

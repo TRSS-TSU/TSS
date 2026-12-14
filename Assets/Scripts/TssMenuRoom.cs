@@ -70,6 +70,7 @@ public sealed class TssMenuRoom : MonoBehaviour
     Vector2 modelPressPosition, previousPointerPosition;
     bool modelDragging;
     bool pointerWasHeld, pointerPressed, pointerReleased;
+    bool checkedInitialScenarioMenu;
     Vector3[] modelAnchors;
     Transform[] exhibitPivots;
     TssMenuExhibitFloat[] exhibitSpins;
@@ -141,6 +142,7 @@ public sealed class TssMenuRoom : MonoBehaviour
     void Update()
     {
         if (!roomCamera) return;
+        ShowSavedScenarioOnEntry();
         bool pointerHeld = HeldInteract();
         pointerPressed = pointerHeld && !pointerWasHeld;
         pointerReleased = !pointerHeld && pointerWasHeld;
@@ -226,6 +228,18 @@ public sealed class TssMenuRoom : MonoBehaviour
             information.interactable = information.blocksRaycasts;
         }
         if (informationPanel) informationPanel.anchoredPosition = new Vector2(Mathf.Lerp(informationPanel.rect.width + 40f, -28f, Mathf.SmoothStep(0f, 1f, panelAmount)), 0f);
+    }
+
+    private void ShowSavedScenarioOnEntry()
+    {
+        if (checkedInitialScenarioMenu || !scenarioCanvas) return;
+        var workflow = TssCorrectionSession.GetState();
+        if (workflow.busy) return;
+        checkedInitialScenarioMenu = true;
+        if (!workflow.hasCheckpoint && !workflow.blocked && !workflow.Done) return;
+        if (active >= 0 || stations == null) return;
+        var launch = System.Array.FindIndex(stations, station => station != null && station.opensScenarioMenu);
+        if (launch >= 0) Open(launch);
     }
 
     void LateUpdate()

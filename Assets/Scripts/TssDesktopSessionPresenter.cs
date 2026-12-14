@@ -307,6 +307,7 @@ public sealed class TssDesktopSessionPresenter : MonoBehaviour
         if (networkStateForPresenter() is { } network && network.TryGetEndpoint(_deviceKey, out var endpoint))
             SyncEndpointPresentation(endpoint);
         TssTrainingSession.Instance?.NotifyNetworkStateChanged();
+        TssTrainingSession.Instance?.QueueCheckpoint();
 
         if (applyFeedbackText)
         {
@@ -433,7 +434,11 @@ public sealed class TssDesktopSessionPresenter : MonoBehaviour
                 accessPointBrowserFeedbackText.text = joined ? "Associated to the guest SSID. Select DHCP and Apply Settings." : joinError;
                 accessPointBrowserFeedbackText.color = joined ? new Color(0.35f, 1f, 0.5f, 1f) : new Color(1f, 0.45f, 0.45f, 1f);
             }
-            if (joined) TssTrainingSession.Instance?.NotifyNetworkStateChanged();
+            if (joined)
+            {
+                TssTrainingSession.Instance?.NotifyNetworkStateChanged();
+                TssTrainingSession.Instance?.QueueCheckpoint();
+            }
             return;
         }
 
@@ -453,6 +458,7 @@ public sealed class TssDesktopSessionPresenter : MonoBehaviour
         }
         TssRuntimeUi.Instance?.ShowHudMessage(saved ? "AP settings saved. Guest wireless is ready for association." : error);
         TssTrainingSession.Instance?.NotifyNetworkStateChanged();
+        TssTrainingSession.Instance?.QueueCheckpoint();
     }
 
     private void CloseAccessPointBrowser()

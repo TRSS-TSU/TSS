@@ -24,6 +24,8 @@ public sealed class TssDeviceSessionTests
             Assert.IsTrue(sw.Execute("configure terminal").Accepted);
             Assert.IsTrue(sw.Execute("interface range Fa0/2 - Fa0/3").Accepted);
             Assert.AreEqual(TssNetworkCliMode.InterfaceRangeConfig, sw.Device.Mode);
+            Assert.IsTrue(sw.Execute("interface range fa0/1 - 24").Accepted);
+            CollectionAssert.AreEqual(Enumerable.Range(1, 24).Select(i => "Fa0/" + i), sw.Device.SelectedInterfaces);
             Assert.IsTrue(sw.Execute("switchport mode trunk").Accepted);
             Assert.IsTrue(sw.Execute("exit").Accepted);
             Assert.AreEqual(TssNetworkCliMode.GlobalConfig, sw.Device.Mode);

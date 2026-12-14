@@ -92,6 +92,28 @@ public sealed class TssConnectorTransformTests
         }
     }
 
+    [Test]
+    public void PatchPanelCableAnchorUsesPortMeshWhenImportedChildrenAreOffset()
+    {
+        var port = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        var child = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        try
+        {
+            port.transform.position = new Vector3(1f, 2f, 3f);
+            child.transform.SetParent(port.transform, false);
+            child.transform.localPosition = new Vector3(0.2f, 0f, 0f);
+            var endpoint = port.AddComponent<TssPortEndpoint>();
+            endpoint.Configure("PatchPanel:Rack01:Port01", null);
+
+            Assert.That(endpoint.CableAnchorPosition,
+                Is.EqualTo(port.GetComponent<Renderer>().bounds.center).Using(Vector3Comparer.Instance));
+        }
+        finally
+        {
+            Object.DestroyImmediate(port);
+        }
+    }
+
     private static void AssertRouteFrame(TssPortEndpoint endpoint, Transform expected, Vector3 routeDirection)
     {
         var rotation = endpoint.CableConnectorRotation(routeDirection);

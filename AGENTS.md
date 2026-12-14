@@ -38,3 +38,19 @@ and refresh changed documents before relying on their graph entries.
 Unity scene/prefab serialized references and runtime behavior are not fully covered by
 the code graph. Verify those directly when relevant. Inferred requirement-to-code
 links are navigation aids, not evaluation or compliance results.
+
+<!-- CURRENT_HANDOFF_START -->
+## Current Handoff
+
+**Completed this conversation.** Traced the correction panel dismissal and gameplay lock,
+including the End Scenario → Cancel recovery path. Saved the investigation and fix plan in
+[TSS2 correction panel movement lock](Docs/TSS2_Correction_Panel_Movement_Lock_Handoff.md).
+
+**Current state.** The active panel can hold the movement lock. The trigger for the intermittent
+stall remains open. Unity became unresponsive during the first Play Mode attempt.
+
+**Next steps.** Capture the stalled panel and controller state in the affected build, then apply
+the matching fix and run the focused Play Mode and delivery-build checks in the plan.
+
+**How to resume.** Open the linked handoff and start with the Rename and Close reproduction.
+<!-- CURRENT_HANDOFF_END -->

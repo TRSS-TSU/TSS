@@ -229,7 +229,7 @@ public sealed class TssNetworkSessionState
     private readonly Dictionary<string, TssNetworkSessionSnapshot> _checkpoints = new(StringComparer.OrdinalIgnoreCase);
     public readonly HashSet<string> Evidence = new(StringComparer.OrdinalIgnoreCase);
     public TssNetworkRunProfile Profile { get; }
-    public TssWirelessAccessPointState AccessPoint { get; } = new();
+    public TssWirelessAccessPointState AccessPoint { get; private set; } = new();
     public bool ProviderDemarcConnected { get; private set; }
     public IEnumerable<NetworkDeviceState> Devices => _devices.Values;
     public IEnumerable<EndpointNetworkState> Endpoints => _endpoints.Values;
@@ -619,6 +619,18 @@ public sealed class TssNetworkSessionState
     {
         if (string.IsNullOrWhiteSpace(name)) return;
         _checkpoints[name] = new TssNetworkSessionSnapshot(this);
+    }
+
+    internal void RestoreCheckpoint(NetworkDeviceState[] devices, EndpointNetworkState[] endpoints, string[] evidence,
+        TssWirelessAccessPointState accessPoint)
+    {
+        _devices.Clear();
+        _endpoints.Clear();
+        foreach (var device in devices) _devices.Add(device.Key, device);
+        foreach (var endpoint in endpoints) _endpoints.Add(endpoint.Key, endpoint);
+        Evidence.Clear();
+        Evidence.UnionWith(evidence);
+        AccessPoint = accessPoint;
     }
 
 }

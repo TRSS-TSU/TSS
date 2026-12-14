@@ -51,7 +51,8 @@ public sealed class TssRuntimeUi : MonoBehaviour
     private TMP_Text _playerNumberText;
     private Text _objectiveText;
     private Text _contextText;
-    private Text _progressText;
+    private GameObject _workPackageStatusPanel;
+    private readonly (Text Count, Image Fill)[] _workPackageStatus = new (Text, Image)[4];
     private Text _timerText;
     private int _shownElapsedSecond = -1;
     private GameObject _cancelHeldButton;
@@ -94,6 +95,7 @@ public sealed class TssRuntimeUi : MonoBehaviour
     private Button _nameConfirmButton;
     private Button _nameCancelButton;
     private bool _namePromptClosing;
+    private float _namePromptClosingElapsed;
 
     private GameObject _correctionPanel;
     private Text _correctionTitle;
@@ -103,6 +105,7 @@ public sealed class TssRuntimeUi : MonoBehaviour
     private Button _corrAccessComputerButton;
     private Button _corrCloseButton;
     private bool _correctionClosing;
+    private float _correctionClosingElapsed;
 
     private GameObject _debugPanel;
     private Text _debugText;
@@ -124,6 +127,10 @@ public sealed class TssRuntimeUi : MonoBehaviour
     private bool _previousCursorVisible;
     private bool _previousPlayerControllerEnabled;
     private readonly HashSet<object> _externalGameplayLocks = new();
+    private bool _resultsOpen;
+    private Button _breakSave;
+    private bool _savingBreak;
+    private Text _breakStatus;
     private static readonly int SpeedHash = Animator.StringToHash("Speed");
     private static readonly int MotionSpeedHash = Animator.StringToHash("MotionSpeed");
     private static readonly string[] HudInfoNames = { "Cables", "Permanent", "Effective" };
@@ -194,6 +201,21 @@ public sealed class TssRuntimeUi : MonoBehaviour
 
     private void Update()
     {
+        if (_resultsOpen) return;
+#if UNITY_WEBGL && !UNITY_EDITOR && !TSS_AFNET_DEMO
+        if (_breakSave)
+        {
+            var correction = TssCorrectionSession.GetState();
+            _breakSave.gameObject.SetActive(correction.available);
+            _breakSave.interactable = correction.CanSave;
+            if (_savingBreak && !correction.busy)
+            {
+                _savingBreak = false;
+                if (_breakStatus) _breakStatus.text = correction.message;
+                ShowHudMessage(correction.message);
+            }
+        }
+#endif
         if (session && _timerText)
         {
             var elapsedSecond = Mathf.FloorToInt(session.ElapsedScenarioSeconds);
@@ -439,6 +461,9 @@ public sealed class TssRuntimeUi : MonoBehaviour
             _endScenarioButton = endScenarioButtonTransform.GetComponent<Button>();
             if (_endScenarioButton)
                 _endScenarioButton.onClick.AddListener(ShowEndScenarioConfirmation);
+#if TSS_CAPSTONE_COMPLETION_TEST
+            TssCapstoneCompletionTest.Install(this, _endScenarioButton);
+#endif
         }
 
         var endScenarioPanelTransform = rootInstance.transform.Find("EndScenarioPanel");
@@ -452,6 +477,20 @@ public sealed class TssRuntimeUi : MonoBehaviour
             var cancel = endScenarioPanelTransform.Find("CancelButton")?.GetComponent<Button>();
             if (cancel)
                 cancel.onClick.AddListener(HideEndScenarioConfirmation);
+            _breakSave = endScenarioPanelTransform.Find("SaveAndExitButton")?.GetComponent<Button>();
+            if (_breakSave)
+            {
+                _breakSave.gameObject.SetActive(false);
+                _breakStatus = endScenarioPanelTransform.Find("Body")?.GetComponent<Text>();
+#if UNITY_WEBGL && !UNITY_EDITOR && !TSS_AFNET_DEMO
+                _breakSave.onClick.AddListener(() => {
+                    if (!session) return;
+                    _savingBreak = true;
+                    if (_breakStatus) _breakStatus.text = "Saving your checkpoint…";
+                    session.SaveCheckpoint(true);
+                });
+#endif
+            }
         }
 
         // Wire CasePanel
@@ -567,6 +606,8 @@ public sealed class TssRuntimeUi : MonoBehaviour
     {
         if (!session)
             return;
+
+        RefreshWorkPackageStatus();
 
         if (_heldText)
             _heldText.text =
@@ -854,6 +895,7 @@ public sealed class TssRuntimeUi : MonoBehaviour
         if (_namePromptPanel)
         {
             _namePromptClosing = false;
+            _namePromptClosingElapsed = 0f;
             _namePromptPanel.SetActive(true);
             SetModalPanelStartPosition(_namePromptPanel);
         }
@@ -932,6 +974,7 @@ public sealed class TssRuntimeUi : MonoBehaviour
         if (_correctionPanel)
         {
             _correctionClosing = false;
+            _correctionClosingElapsed = 0f;
             _correctionPanel.SetActive(true);
             SetModalPanelStartPosition(_correctionPanel);
         }
@@ -1111,6 +1154,7 @@ public sealed class TssRuntimeUi : MonoBehaviour
         if (oldProgressText)
             oldProgressText.gameObject.SetActive(false);
 
+        BindWorkPackageStatus();
         BuildHudInfoButtons();
         BuildHudSlidePanels();
 
@@ -1130,6 +1174,49 @@ public sealed class TssRuntimeUi : MonoBehaviour
     }
 
     private static string FormatElapsed(int totalSeconds) => $"{totalSeconds / 3600:00}:{totalSeconds / 60 % 60:00}:{totalSeconds % 60:00}";
+
+    private void BindWorkPackageStatus()
+    {
+        var panel = _hudRoot.Find("WorkPackageStatusPanel");
+        if (!panel)
+            return;
+
+        _workPackageStatusPanel = panel.gameObject;
+        _workPackageStatusPanel.SetActive(false);
+        for (var i = 0; i < _workPackageStatus.Length; i++)
+        {
+            var card = panel.Find($"WP{i + 1}Status");
+            var count = card?.Find("Count")?.GetComponent<Text>();
+            var fill = card?.Find("Track/Fill")?.GetComponent<Image>();
+            if (count && fill)
+                _workPackageStatus[i] = (count, fill);
+        }
+    }
+
+    private void RefreshWorkPackageStatus()
+    {
+        if (!_workPackageStatusPanel)
+            return;
+
+        _workPackageStatusPanel.SetActive(session.Scenario != null);
+        if (!session.Scenario)
+            return;
+
+        foreach (var package in TssScenarioAssessmentCoordinator.Assess(session).WorkPackages)
+        {
+            var (count, fill) = _workPackageStatus[package.WorkPackage - 1];
+            if (!count)
+                continue;
+
+            var passed = package.CompletedCriteria.Count;
+            var total = passed + package.UnmetCriteria.Count;
+            count.text = $"{passed} / {total}";
+            fill.rectTransform.anchorMax = new Vector2(total > 0 ? (float)passed / total : 0f, 1f);
+            fill.color = package.IsComplete
+                ? new Color32(109, 219, 166, 255)
+                : new Color32(102, 189, 245, 255);
+        }
+    }
 
     private void BuildHudInfoButtons()
     {
@@ -1246,8 +1333,6 @@ public sealed class TssRuntimeUi : MonoBehaviour
             _objectiveText.text = HudObjectiveText();
         if (_contextText)
             _contextText.text = Time.time < _statusUntil ? _statusMessage : HudContextText();
-        if (_progressText)
-            _progressText.text = HudProgressText();
         RefreshHudInfoButtons();
         RefreshHudSlidePanels();
         RefreshRightSlidePanels();
@@ -2142,8 +2227,8 @@ public sealed class TssRuntimeUi : MonoBehaviour
 
         AnimateRightSlidePanel(_sopSlidePanel, _activeRightSlidePanel == 0);
         AnimateRightSlidePanel(_wp1SlidePanel, _activeRightSlidePanel == 1);
-        AnimateModalPanel(_namePromptPanel, ref _namePromptClosing);
-        AnimateModalPanel(_correctionPanel, ref _correctionClosing);
+        AnimateModalPanel(_namePromptPanel, ref _namePromptClosing, ref _namePromptClosingElapsed);
+        AnimateModalPanel(_correctionPanel, ref _correctionClosing, ref _correctionClosingElapsed);
     }
 
     private static void SetModalPanelStartPosition(GameObject panel)
@@ -2153,7 +2238,7 @@ public sealed class TssRuntimeUi : MonoBehaviour
             rect.anchoredPosition = new Vector2(-ModalTravelDistance(rect), 0f);
     }
 
-    private void AnimateModalPanel(GameObject panel, ref bool closing)
+    private void AnimateModalPanel(GameObject panel, ref bool closing, ref float closingElapsed)
     {
         if (!panel || !panel.activeSelf)
             return;
@@ -2166,11 +2251,15 @@ public sealed class TssRuntimeUi : MonoBehaviour
         var step = ModalTravelDistance(rect) / ModalSlideDuration * Time.unscaledDeltaTime;
         rect.anchoredPosition = Vector2.MoveTowards(rect.anchoredPosition, target, step);
 
-        if (closing && rect.anchoredPosition == target)
+        if (closing)
         {
-            panel.SetActive(false);
-            closing = false;
-            ApplyGameplayInputLock(IsAnyGameplayMenuOpen());
+            closingElapsed += Time.unscaledDeltaTime;
+            if (rect.anchoredPosition == target || closingElapsed >= ModalSlideDuration)
+            {
+                HideModalPanelImmediately(panel, ref closing);
+                closingElapsed = 0f;
+                ApplyGameplayInputLock(IsAnyGameplayMenuOpen());
+            }
         }
     }
 
@@ -2235,14 +2324,19 @@ public sealed class TssRuntimeUi : MonoBehaviour
 
     private void BeginHideNamePrompt()
     {
-        if (_namePromptPanel && _namePromptPanel.activeSelf)
+        if (_namePromptPanel && _namePromptPanel.activeSelf && !_namePromptClosing)
+        {
             _namePromptClosing = true;
+            _namePromptClosingElapsed = 0f;
+        }
     }
 
     private void ConfirmRename()
     {
-        _renameConfirmed?.Invoke(_correctionInput ? _correctionInput.text : string.Empty);
+        var onRename = _renameConfirmed;
+        var name = _correctionInput ? _correctionInput.text : string.Empty;
         HideCorrectionPanel();
+        onRename?.Invoke(name);
     }
 
     private void ConfirmPickup()
@@ -2264,8 +2358,11 @@ public sealed class TssRuntimeUi : MonoBehaviour
 
     private void BeginHideCorrectionPanel()
     {
-        if (_correctionPanel && _correctionPanel.activeSelf)
+        if (_correctionPanel && _correctionPanel.activeSelf && !_correctionClosing)
+        {
             _correctionClosing = true;
+            _correctionClosingElapsed = 0f;
+        }
     }
 
     private static void HideModalPanelImmediately(GameObject panel, ref bool closing)
@@ -2290,7 +2387,7 @@ public sealed class TssRuntimeUi : MonoBehaviour
 
     private bool IsAnyGameplayMenuOpen()
     {
-        return (_casePanel && _casePanel.activeSelf)
+        return _resultsOpen || (_casePanel && _casePanel.activeSelf)
             || (_namePromptPanel && _namePromptPanel.activeSelf)
             || (_correctionPanel && _correctionPanel.activeSelf)
             || (_endScenarioPanel && _endScenarioPanel.activeSelf)
@@ -2301,7 +2398,15 @@ public sealed class TssRuntimeUi : MonoBehaviour
     {
         CloseActiveMenu(null, false);
         if (_endScenarioPanel)
+        {
+            if (TssCorrectionSession.GetState().available)
+            {
+                var title = _endScenarioPanel.transform.Find("Title")?.GetComponent<Text>();
+                if (title) title.text = "REVIEW SCENARIO";
+                if (_breakStatus) _breakStatus.text = "Review your work or use Save & Exit to take a break.";
+            }
             _endScenarioPanel.SetActive(true);
+        }
         ApplyGameplayInputLock(true);
     }
 
@@ -2321,8 +2426,29 @@ public sealed class TssRuntimeUi : MonoBehaviour
             return;
         }
 
+        TssResultsHandoff.Clear();
         TssResultsHandoff.Capture(session);
+#if TSS_AFNET_DEMO
         SceneManager.LoadScene("Results");
+#else
+#if UNITY_WEBGL && !UNITY_EDITOR
+        if (!TssCorrectionSession.GetState().available)
+        {
+            SceneManager.LoadScene("Results");
+            return;
+        }
+#endif
+        _resultsOpen = true;
+        HideEndScenarioConfirmation();
+        SceneManager.LoadSceneAsync("Results", LoadSceneMode.Additive);
+#endif
+    }
+
+    public void CloseResultsOverlay()
+    {
+        _resultsOpen = false;
+        TssResultsHandoff.Clear();
+        ApplyGameplayInputLock(IsAnyGameplayMenuOpen());
     }
 
     private void CloseOpenUi()

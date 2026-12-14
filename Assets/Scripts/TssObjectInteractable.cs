@@ -399,7 +399,7 @@ public sealed class TssObjectInteractable : MonoBehaviour
         foreach (var renderer in _avatarRenderers)
         {
             if (renderer)
-                renderer.enabled = visible;
+                renderer.enabled = visible && !TssPerspectiveToggle.IsFirstPersonActive;
         }
     }
 
