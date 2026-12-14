@@ -1,4 +1,6 @@
 mergeInto(LibraryManager.library, {
+  TssBinder_Open: function () { window.TssBinder && window.TssBinder.open(); },
+  TssBinder_Update: function (json) { window.TssBinder && window.TssBinder.update(UTF8ToString(json)); },
   TssCorrection_State: function () {
     return stringToNewUTF8(JSON.stringify(window.TssCorrections.getState()));
   },

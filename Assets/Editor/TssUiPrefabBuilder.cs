@@ -12,7 +12,7 @@ public static class TssUiPrefabBuilder
     private static readonly Color TextColor = new(0.92f, 0.96f, 0.9f, 1f);
     private static readonly Color InputDarkTextColor = new(0.07f, 0.07f, 0.07f, 1f);
 
-    [MenuItem("TSS/Rebuild WP1 UI Prefabs")]
+    [MenuItem("TSS/UI/Rebuild WP1 UI Prefabs")]
     public static void RebuildWp1UiPrefabs()
     {
         Directory.CreateDirectory(UiDir);

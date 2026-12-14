@@ -17,7 +17,7 @@ public static class TssMenuRoomRedesign
     static readonly Color[] Accents = { new Color(.91f, .64f, .29f), new Color(.25f, .77f, .79f), new Color(.42f, .66f, .97f), new Color(.65f, .58f, .94f) };
     static Transform design;
 
-    [MenuItem("TSS/Redesign Open Main Menu Room")]
+    [MenuItem("TSS/Scene Tools/Main Menu Room/Redesign")]
     public static void Apply()
     {
         if (EditorApplication.isPlaying) throw new InvalidOperationException("Exit Play Mode before redesigning the room.");

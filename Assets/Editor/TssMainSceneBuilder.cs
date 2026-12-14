@@ -27,7 +27,7 @@ public static class TssMainSceneBuilder
     static Material textMaterial;
     static readonly Dictionary<string, Material> finishes = new Dictionary<string, Material>();
 
-    [MenuItem("TSS/Build Five Room MainScene")]
+    [MenuItem("TSS/Scene Tools/Build Five Room MainScene")]
     public static void Build()
     {
         if (EditorApplication.isPlaying) throw new InvalidOperationException("Exit Play Mode first.");
@@ -199,7 +199,7 @@ public static class TssMainSceneBuilder
         EditorSceneManager.MarkSceneDirty(scene);
     }
 
-    [MenuItem("TSS/Use TSS EntryDoors in MainScene")]
+    [MenuItem("TSS/Scene Tools/MainScene/Use TSS EntryDoors")]
     public static void UseTssEntryDoors()
     {
         var scene = SceneManager.GetActiveScene();
@@ -261,7 +261,7 @@ public static class TssMainSceneBuilder
         EditorSceneManager.MarkSceneDirty(scene);
     }
 
-    [MenuItem("TSS/Update MainScene Doorway Chevrons")]
+    [MenuItem("TSS/Scene Tools/MainScene/Update Doorway Chevrons")]
     public static void AddDoorwayArrows()
     {
         var scene = SceneManager.GetActiveScene();

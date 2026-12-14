@@ -8,7 +8,7 @@ using UnityEngine.UI;
 // Author fixed wall examples through the same JSON content and presenter used by the student Binder.
 public static class TssMainSceneBinderDisplays
 {
-    [MenuItem("TSS/Update MainScene Binder Reference Displays")]
+    [MenuItem("TSS/Scene Tools/MainScene/Update Binder Reference Displays")]
     public static void Bake()
     {
         var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();

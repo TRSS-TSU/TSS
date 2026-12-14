@@ -1,2 +1,2 @@
-// Uploads are enabled only by the separate Attempt Archive test build command.
+// Production archive settings are injected by TssScormBuild.
 window.TssArchiveConfig = { enabled: false };

@@ -8,7 +8,7 @@ using UnityEngine.UI;
 
 public static class TssMenuRoomPolish
 {
-    [MenuItem("TSS/Polish Open Main Menu Room")]
+    [MenuItem("TSS/Scene Tools/Main Menu Room/Polish")]
     public static void Apply()
     {
         var room = Object.FindFirstObjectByType<TssMenuRoom>();

@@ -99,6 +99,7 @@ public sealed class TssScenarioStartupMenu : MonoBehaviour
     private async Task ResumeAsync()
     {
         if (launching || !IsReady) return;
+        TssExternalBinder.Open();
         launching = true;
         TssScenarioDefinition scenario = null;
         try
@@ -215,6 +216,7 @@ public sealed class TssScenarioStartupMenu : MonoBehaviour
             return;
         }
         launching = true;
+        TssExternalBinder.Open();
         validation.text = string.Empty;
         loadStatus.text = "Loading selected scenario...";
         foreach (var button in buttons) button.interactable = false;

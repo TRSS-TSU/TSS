@@ -14,10 +14,10 @@ public static class TssExternalScenarioTestRunner
         Api.RegisterCallbacks(new Results());
     }
 
-    [MenuItem("TSS/External Scenarios/Run Edit Mode Tests")]
+    [MenuItem("TSS/Tests/External Scenarios/Run Edit Mode Tests")]
     public static void RunEditMode() => Run(TestMode.EditMode, "TSS.EditMode.Tests");
 
-    [MenuItem("TSS/External Scenarios/Run Play Mode Tests")]
+    [MenuItem("TSS/Tests/External Scenarios/Run Play Mode Tests")]
     public static void RunPlayMode() => Run(TestMode.PlayMode, "TSS.PlayMode.Tests");
 
     private static void Run(TestMode mode, string assembly)

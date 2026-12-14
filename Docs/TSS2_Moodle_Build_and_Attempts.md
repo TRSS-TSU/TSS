@@ -1,14 +1,14 @@
 # TSS2 Moodle build and attempt guide
 
-## Build the correction-workflow test package
+## Build the production SCORM package
 
 1. Open `C:\Unity\TSS2` with the Unity version pinned in `ProjectSettings/ProjectVersion.txt`. Exit Play Mode and save any intended scene edits.
 2. In **File → Build Profiles**, make **Web** the active build profile. In Player Settings for Web, select the `TssLmsResponsive` WebGL template. Confirm that `MainScene`, `TSS`, and `Results` are enabled in the build. `MainScene` should launch first.
-3. Select **TSS → Build → Build Moodle Correction Workflow Test**. Wait for `Builds/CorrectionWorkflowTest/BuildStatus.txt` to report `SUCCEEDED`.
-4. Upload `Builds/CorrectionWorkflowTest/TSS2_MOODLE_CORRECTIONS_TEST.zip` as a **SCORM package** without extracting it. This test build offers **Open CAPSTONE Test** at startup and includes the **Complete CAPSTONE (Test)** helper. Use it for instructor testing with synthetic data.
-5. Use the configured **TSS2 Attempt Archive Database** in the development course. The test builder includes the same-origin Moodle archive adapter and its existing database and field mapping. On another Moodle site or course, verify the archive host, database activity, field mapping, and learner access before packaging for that destination.
+3. Select **TSS → Build → Build Production SCORM 1.2 (Full WebGL + Attempt Archive)**. Wait for `Builds/Production/BuildStatus.txt` to report `SUCCEEDED`.
+4. Upload `Builds/Production/TSS2_SCORM_12.zip` as a **SCORM package** without extracting it. This build uses the full WebGL gameplay flow, standard assessment and correction workflow, scenario Binder popup, and same-origin Moodle attempt archive. It does not include the CAPSTONE completion test helper.
+5. The build currently uses the configured **TSS2 Attempt Archive Database** host, database, and field mapping. Verify these settings and learner access for the destination Moodle site before distribution.
 
-The ordinary **Build WebGL and SCORM 1.2** command uses the project's archive configuration. With the stock disabled configuration it runs the existing single-submission flow. An archive-enabled release needs a verified archive configuration and a build without the CAPSTONE completion helper.
+Test-only build commands remain under **TSS → Tests**. They are separate from the production build and should only be uploaded to an instructor test activity.
 
 ## Moodle activity settings
 

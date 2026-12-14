@@ -10,7 +10,7 @@ public static class TssMainSceneControlsDisplay
     static readonly Color Ink = new Color(.88f, .95f, 1f);
     static readonly Color Cyan = new Color(.25f, .9f, 1f, .48f);
 
-    [MenuItem("TSS/Update MainScene Controls Display")]
+    [MenuItem("TSS/Scene Tools/MainScene/Update Controls Display")]
     public static void Build()
     {
         var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();

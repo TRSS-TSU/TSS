@@ -9,32 +9,27 @@ using UnityEngine;
 
 public static class TssScormBuild
 {
-    public const string Output = "Builds/WebGL_SCORM";
-    public const string ZipPath = "Builds/TSS2_SCORM_12.zip";
-    private const string StatusPath = "Builds/ScormBuildStatus.txt";
+    public const string Output = "Builds/Production/WebGL_SCORM";
+    public const string ZipPath = "Builds/Production/TSS2_SCORM_12.zip";
+    private const string StatusPath = "Builds/Production/BuildStatus.txt";
 
-    [MenuItem("TSS/Build/Build WebGL and SCORM 1.2")]
+    [MenuItem("TSS/Build/Build Production SCORM 1.2 (Full WebGL + Attempt Archive)")]
     public static void Build()
-        => BuildTo(Output, ZipPath, StatusPath, false);
+        => BuildTo(Output, ZipPath, StatusPath, false, false, false, true);
 
-    [MenuItem("TSS/Build/Build Attempt Archive Test SCORM")]
+    [MenuItem("TSS/Tests/Build Attempt Archive Test SCORM")]
     public static void BuildAttemptArchiveTest()
         => BuildTo("Builds/AttemptArchiveTesting/WebGL_SCORM", "Builds/AttemptArchiveTesting/TSS2_AttemptArchive_TEST.zip", "Builds/AttemptArchiveTesting/BuildStatus.txt", true);
 
-    [MenuItem("TSS/Build/Build CAPSTONE Moodle Grading Test")]
+    [MenuItem("TSS/Tests/Build CAPSTONE Moodle Grading Test")]
     public static void BuildCapstoneMoodleGradingTest()
         => BuildTo("Builds/CapstoneMoodleTest/WebGL_SCORM", "Builds/CapstoneMoodleTest/TSS2_CAPSTONE_MOODLE_GRADING_TEST.zip",
             "Builds/CapstoneMoodleTest/BuildStatus.txt", false, true);
 
-    [MenuItem("TSS/Build/Build Moodle Correction Workflow Test")]
+    [MenuItem("TSS/Tests/Build Moodle Correction Workflow Test")]
     public static void BuildMoodleCorrectionWorkflowTest()
         => BuildTo("Builds/CorrectionWorkflowTest/WebGL_SCORM", "Builds/CorrectionWorkflowTest/TSS2_MOODLE_CORRECTIONS_TEST.zip",
             "Builds/CorrectionWorkflowTest/BuildStatus.txt", false, true, true);
-
-    [MenuItem("TSS/Build/Build Moodle Release Candidate")]
-    public static void BuildMoodleReleaseCandidate()
-        => BuildTo("Builds/MoodleReleaseCandidate/WebGL_SCORM", "Builds/MoodleReleaseCandidate/TSS2_MOODLE_RELEASE_CANDIDATE.zip",
-            "Builds/MoodleReleaseCandidate/BuildStatus.txt", false, false, false, true);
 
     private static void BuildTo(string output, string zipPath, string statusPath, bool archiveTest,
         bool capstoneMoodleTest = false, bool correctionWorkflowTest = false, bool moodleRelease = false)

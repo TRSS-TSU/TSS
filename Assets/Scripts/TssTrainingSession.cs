@@ -142,6 +142,7 @@ public sealed partial class TssTrainingSession : MonoBehaviour
         NetworkProfile = scenario && scenario.networkScenario != null && scenario.networkScenario.enableLayer23Simulation
             ? TssNetworkRunProfile.Create(profileSeed, scenario.networkScenario, StudentId)
             : null;
+        TssExternalBinder.Update(scenario, NetworkProfile);
         NetworkState = NetworkProfile != null ? new TssNetworkSessionState(NetworkProfile) : null;
 
         if (scenario && scenario.inventory != null)

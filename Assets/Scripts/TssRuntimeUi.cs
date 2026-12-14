@@ -436,7 +436,7 @@ public sealed class TssRuntimeUi : MonoBehaviour
         {
             _sopButton = sopBtnTransform.GetComponent<Button>();
             if (_sopButton)
-                _sopButton.onClick.AddListener(() => ToggleRightSlidePanel(0));
+                _sopButton.onClick.AddListener(() => { TssExternalBinder.Open(); ToggleRightSlidePanel(0); });
         }
 
         BuildHudAdditions();

@@ -5,11 +5,11 @@ using UnityEngine.UI;
 
 public static class TssCapstoneCompletionPreview
 {
-    [MenuItem("TSS/Developer/CAPSTONE Test/Show Completion Button", true)]
-    [MenuItem("TSS/Developer/CAPSTONE Test/Hide Completion Button", true)]
+    [MenuItem("TSS/Tests/CAPSTONE/Show Completion Button", true)]
+    [MenuItem("TSS/Tests/CAPSTONE/Hide Completion Button", true)]
     private static bool CanPreview() => EditorApplication.isPlaying && TssRuntimeUi.Instance;
 
-    [MenuItem("TSS/Developer/CAPSTONE Test/Show Completion Button")]
+    [MenuItem("TSS/Tests/CAPSTONE/Show Completion Button")]
     public static void Show()
     {
         var hud = TssRuntimeUi.Instance;
@@ -18,7 +18,7 @@ public static class TssCapstoneCompletionPreview
             TssCapstoneCompletionTest.Install(hud, button);
     }
 
-    [MenuItem("TSS/Developer/CAPSTONE Test/Hide Completion Button")]
+    [MenuItem("TSS/Tests/CAPSTONE/Hide Completion Button")]
     public static void Hide()
     {
         var button = FindButton("CapstoneCompletionTestButton");

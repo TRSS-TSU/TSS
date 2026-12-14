@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 
 public static class TssAfnetDemoBuild
 {
-    [MenuItem("TSS/Build/Build Standalone AFNET Demo")]
+    [MenuItem("TSS/Developer/Build Standalone AFNET Demo")]
     public static void Build()
     {
         const string root = "Builds/AFNET_Demo";

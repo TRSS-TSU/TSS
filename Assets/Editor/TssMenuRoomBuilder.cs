@@ -15,7 +15,7 @@ public static class TssMenuRoomBuilder
     static readonly Color Navy = new Color(.055f, .105f, .16f);
     static readonly Color Blue = new Color(.12f, .40f, .56f);
 
-    [MenuItem("TSS/Build Main Menu Room")]
+    [MenuItem("TSS/Scene Tools/Main Menu Room/Build")]
     public static void Build()
     {
         if (EditorApplication.isPlaying) throw new InvalidOperationException("Exit Play Mode before building the room.");
