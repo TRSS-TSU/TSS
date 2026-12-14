@@ -476,13 +476,13 @@ public sealed class TssRuntimeUi : MonoBehaviour
         {
             _endScenarioPanel = endScenarioPanelTransform.gameObject;
             _endScenarioPanel.SetActive(false);
-            var confirm = endScenarioPanelTransform.Find("ConfirmButton")?.GetComponent<Button>();
+            var confirm = endScenarioPanelTransform.Find("Buttons/ConfirmButton")?.GetComponent<Button>();
             if (confirm)
                 confirm.onClick.AddListener(ConfirmEndScenario);
-            var cancel = endScenarioPanelTransform.Find("CancelButton")?.GetComponent<Button>();
+            var cancel = endScenarioPanelTransform.Find("Buttons/CancelButton")?.GetComponent<Button>();
             if (cancel)
                 cancel.onClick.AddListener(HideEndScenarioConfirmation);
-            _breakSave = endScenarioPanelTransform.Find("SaveAndExitButton")?.GetComponent<Button>();
+            _breakSave = endScenarioPanelTransform.Find("Buttons/SaveAndExitButton")?.GetComponent<Button>();
             if (_breakSave)
             {
                 _breakSave.gameObject.SetActive(false);
